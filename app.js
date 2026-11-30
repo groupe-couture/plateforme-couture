@@ -1,3 +1,4 @@
+import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.17.mjs';
 import {DEALER,activeVehicle,canDeleteVehicle,operationalAlerts,renderOperationalAlerts} from './montreal-operations.1.21.16.mjs';
 import {archivePreparation,restorePreparation,archivedPreparations,preparationArchiveError} from './preparation-archive.mjs?v=1.21.14';
 import {preserveSelectValue,enableManualDeliveryAssignments,mountDepartmentDirectory} from './preserve-select-value.mjs?v=1.21.14';
@@ -196,6 +197,15 @@ try{
   sdk=createSupabaseBridge(client,{dealershipId:selectedDealership,scoped:true,identity:()=>user||{}});auth=client;db=client;
   sdk.onSnapshot=subscriptionErrors.wrap(sdk.onSnapshot);
   const passwordFlow=createPasswordFlow(location.href);
+  if(selectedDealership===DEALER) mountMontrealInvite({
+    href:location.href,button:$('#acceptMontrealInvite'),status:$('#montrealInviteStatus'),client,
+    clean:()=>history.replaceState(null,'',cleanPasswordUrl(location.href)),
+    showPassword:session=>{
+      passwordFlow.observe('PASSWORD_RECOVERY',session);
+      $('#passwordForm button[type=submit]').disabled=false;
+      const dlg=$('#passwordDialog');if(!dlg.open)dlg.showModal();
+    }
+  });
   client.auth.onAuthStateChange((event,session)=>{
     const state=passwordFlow.observe(event,session);
     if(state.show)queueMicrotask(()=>{if(passwordFlow.ready){$('#passwordForm button[type=submit]').disabled=false;const dlg=$('#passwordDialog');if(!dlg.open)dlg.showModal();}});
@@ -307,11 +317,12 @@ const montrealModes={off:'Désactivée',app:'Application seulement',email:'Courr
 function montrealModeOptions(value){return Object.entries(montrealModes).map(([id,label])=>'<option value="'+id+'"'+(id===(value||'off')?' selected':'')+'>'+label+'</option>').join('');}
 async function openMontrealTeamAccess(){
  if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true))return;
- const dialog=$('#montrealAccessDialog'), content=$('#montrealAccessList');content.textContent='Chargement…';dialog.showModal();
+ const dialog=$('#montrealAccessDialog'), content=$('#montrealAccessList');$('#montrealMailBox').hidden=true;content.textContent='Chargement…';dialog.showModal();
  try{
   let rows;
   if(demo)rows=[...team,{uid:'service-qa',name:'Employé Service fictif',email:'service@example.invalid',department:'service'}].map(u=>({...u,...localTeamPrefs[u.uid]}));
   else{const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');if(error)throw error;rows=data;}
+  if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:[...employees],invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
   content.innerHTML=rows?.length?rows.map(u=>`<form data-montreal-access="${esc(u.uid)}"><fieldset><legend>${esc(u.name||u.email||'Utilisateur')} · ${esc(DEPARTMENTS[u.department]||'Département à préciser')}</legend>
   <label class="montreal-access-choice"><input type="checkbox" name="canDelete" ${u.canDelete?'checked':''}><span>Autoriser la suppression de fiches</span></label>
   <label class="montreal-access-mode"><span>Alerte : livraison en retard</span><select name="lateDelivery">${montrealModeOptions(u.lateDelivery)}</select></label>
@@ -457,4 +468,5 @@ const billing=createBilling({state:()=>({profile,user,demo,sdk,db,tab,records,sa
 const fullScreenButton=$('#fullscreen');if(!document.fullscreenEnabled)fullScreenButton.hidden=true;fullScreenButton.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){toast('Le plein écran est indisponible dans ce navigateur.');}};document.addEventListener('fullscreenchange',()=>{fullScreenButton.textContent=document.fullscreenElement?'Quitter le plein écran':'Plein écran';});
 applyPlatformBrand(selectedDealership);
 init();
+
 
