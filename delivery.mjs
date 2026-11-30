@@ -2,9 +2,20 @@ const ZONE='America/Toronto';
 const clock=new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function wallTime(value){const p=Object.fromEntries(clock.formatToParts(new Date(value)).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}
 
+const appointmentTimes=new Map();
+const maxAppointmentTimes=1024;
+
 // Interpret appointments in Quebec even when the visitor is in another zone.
 export function deliveryTimestamp(delivery){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(delivery?.date||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(delivery?.time||''))return NaN;
+ const key=delivery.date+'T'+delivery.time;
+ if(appointmentTimes.has(key))return appointmentTimes.get(key);
+ const value=computeDeliveryTimestamp(delivery);
+ if(appointmentTimes.size>=maxAppointmentTimes)appointmentTimes.delete(appointmentTimes.keys().next().value);
+ appointmentTimes.set(key,value);
+ return value;
+}
+function computeDeliveryTimestamp(delivery){
  const [y,m,d]=delivery.date.split('-').map(Number),[h,min]=delivery.time.split(':').map(Number);
  const wall=Date.UTC(y,m-1,d,h,min),check=new Date(wall);
  if(check.getUTCFullYear()!==y||check.getUTCMonth()!==m-1||check.getUTCDate()!==d)return NaN;

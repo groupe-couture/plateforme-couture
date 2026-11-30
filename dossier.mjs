@@ -1,3 +1,4 @@
+import {DEALER,deletionPlan,preparationActivity} from './montreal-operations.1.21.16.mjs';
 import {reconcilePreparationArchive} from './preparation-archive.mjs?v=1.21.14';
 import {defaultSteps,complete,today} from './domain.mjs?v=1.21.14';
 import {saleErrors} from './reporting.mjs?v=1.21.14';
@@ -14,7 +15,8 @@ export function linkedSale(v,sales){
  return found[0]||null;
 }
 // Produces both records before any write. The same plan is used in demo and Supabase.
-export function dossierPlan({vehicle:inputVehicle,sale:inputSale,oldVehicle,oldSale,vehicleId,saleId,author,now=new Date().toISOString()}){
+export function dossierPlan({vehicle:inputVehicle,sale:inputSale,oldVehicle,oldSale,vehicleId,saleId,author,dealership,now=new Date().toISOString()}){
+ if(oldVehicle?.deletedAt)throw Error('Ce dossier a été supprimé.');
  let vehicle=oldVehicle?structuredClone(oldVehicle):null,sale=oldSale?structuredClone(oldSale):null;
  if(inputSale){
   sale={...sale,...inputSale,id:saleId,stock:stockKey(inputSale.stock),year:inputSale.saleDate?.slice(0,4)};
@@ -44,6 +46,7 @@ export function dossierPlan({vehicle:inputVehicle,sale:inputSale,oldVehicle,oldS
  vehicle=reconcilePreparationArchive(vehicle);
  const history=[...(oldVehicle?.history||[]),{at:now,by:author,message:!oldVehicle?.preparationArchivedAt&&vehicle.preparationArchivedAt?'Préparation prête et archivée':oldVehicle?.preparationArchivedAt&&!vehicle.preparationArchivedAt?'Préparation remise dans la file active':inputSale?'Vente et dossier véhicule liés / mis à jour':'Dossier commun mis à jour'}].slice(-100);
  vehicle={...vehicle,...stampPreparation(oldVehicle,vehicle),createdAt:oldVehicle?.createdAt||now,updatedAt:now,version:(oldVehicle?.version||0)+1,history};
+ if(dealership===DEALER&&vehicle.type==='VO')vehicle.preparationActivityAt=preparationActivity(oldVehicle,vehicle,now);
  if(sale)sale={...sale,createdAt:oldSale?.createdAt||now,updatedAt:now,version:(oldSale?.version||0)+1};
  return {vehicle,sale};
 }
@@ -60,7 +63,7 @@ export function createDossierService(ctx){
   if(vehicle?.id&&vehicle.version!==undefined&&vehicle.version!==ov?.version)throw Error('Le dossier a été modifié. Fermez-le puis ouvrez-le à nouveau.');
   if(sale?.id&&sale.version!==os?.version)throw Error('La vente a été modifiée. Fermez-la puis ouvrez-la à nouveau.');
   let plan;
-  const calculate=(oldVehicle,oldSale)=>dossierPlan({vehicle,sale,oldVehicle,oldSale,vehicleId:vid,saleId:sid,author:c.profile.name||c.user.email});
+  const calculate=(oldVehicle,oldSale)=>dossierPlan({vehicle,sale,oldVehicle,oldSale,vehicleId:vid,saleId:sid,dealership:c.profile.dealershipId,author:c.profile.name||c.user.email});
   if(c.demo){
    if(!ov&&vehicles.some(v=>stockKey(v.stock)===stockKey((vehicle||sale).stock)))throw Error('Ce stock possède déjà un dossier.');
    plan=calculate(ov,os);
@@ -68,11 +71,17 @@ export function createDossierService(ctx){
    const {sdk,db}=c;
    await sdk.runTransaction(db,async tx=>{
     const vr=sdk.doc(db,'vehicles',vid),sr=sid?sdk.doc(db,'sales',sid):null;
-    const vs=await tx.get(vr),ss=sr?await tx.get(sr):null;
+    // Montréal uses the Supabase bridge: independent reads may run together.
+    // The commit still compares the original snapshots before updating any row.
+    const hintedStock=c.profile.dealershipId===DEALER?stockKey((vehicle||sale)?.stock):'';
+    const hintedIndex=hintedStock?sdk.doc(db,'stocks',encodeURIComponent(hintedStock)):null;
+    let vs,ss,stockSnap;
+    if(hintedIndex)[vs,ss,stockSnap]=await Promise.all([tx.get(vr),sr?tx.get(sr):null,tx.get(hintedIndex)]);
+    else{vs=await tx.get(vr);ss=sr?await tx.get(sr):null;}
     if((vs.data()?.version||0)!==(ov?.version||0)||(ss?.data()?.version||0)!==(os?.version||0))throw Error('Ce dossier a été modifié par une autre personne. Fermez-le puis rouvrez-le.');
     plan=calculate(vs.exists()?{...vs.data(),id:vid}:null,ss?.exists()?{...ss.data(),id:sid}:null);
     const index=sdk.doc(db,'stocks',encodeURIComponent(plan.vehicle.stock));
-    const ix=await tx.get(index);
+    const ix=hintedIndex&&hintedStock===plan.vehicle.stock?stockSnap:await tx.get(index);
     if(ix.exists()&&ix.data().vehicleId!==vid)throw Error('Ce stock possède déjà un dossier. Sélectionnez-le.');
     const clean=x=>{const y={...x,updatedBy:c.user.uid};delete y.id;return y;};
     if(!ix.exists())tx.set(index,{vehicleId:vid});
@@ -86,5 +95,18 @@ export function createDossierService(ctx){
   }
   ctx.accept(plan,financials);return plan;
  }
- return {save};
+ async function remove({id,expected,reason}){
+  const c=ctx.state(),current=c.records.find(v=>v.id===id);
+  if(!current||current.version!==expected)throw Error('Le dossier a changé. Fermez-le et rouvrez-le.');
+  if(linkedSale(current,c.sales))throw Error('Une vente liée doit conserver son historique.');
+  const plan=v=>deletionPlan({vehicle:v,profile:c.profile,actor:c.user.uid,reason});
+  if(c.demo)plan(current);
+  else await c.sdk.runTransaction(c.db,async tx=>{
+   const ref=c.sdk.doc(c.db,'vehicles',id),snap=await tx.get(ref),old=snap.data();
+   if(!old||old.version!==expected)throw Error('Le dossier a changé. Fermez-le et rouvrez-le.');
+   const data=plan({...old,id});delete data.id;tx.set(ref,data);
+  });
+  ctx.remove(id);
+ }
+ return {save,remove};
 }

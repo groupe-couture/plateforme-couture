@@ -28,3 +28,9 @@ export function createPasswordFlow(href){
   complete(){finished=true;ready=false;}
  };
 }
+
+export function passwordResetRedirect(href,dealership){
+ const target=new URL('./',href);
+ if(dealership==='montreal-mitsubishi') target.searchParams.set('concession',dealership);
+ return target.href;
+}
