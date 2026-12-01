@@ -44,14 +44,15 @@ const canViewModule=(p,t)=>baseCanViewModule(p,t)&&!(p?.dealershipId==='montreal
 function syncMontrealDailyNavigation(root,p,t){
  if(p?.dealershipId!=='montreal-mitsubishi'){syncPilotNavigation(root,t);return;}
  const heading=root.querySelector('#optionalNavigationHeading');
+ const preparation=root.querySelector('nav>[data-tab="vo"]');
  for(const key of ['home','settings']){
   const button=root.querySelector('nav>[data-tab="'+key+'"]');
-  if(!button||!heading)continue;
+  if(!button||!preparation)continue;
   button.removeAttribute('data-pilot-optional');
   button.querySelector('small')?.remove();
-  heading.before(button);
+  preparation.before(button);
  }
- const sub=root.querySelector('#objectiveSubnav');if(sub&&heading)heading.before(sub);
+ const sub=root.querySelector('#objectiveSubnav');if(sub&&preparation)preparation.before(sub);
  syncPilotNavigation(root,t);
  const note=root.querySelector('#optionalSectionNote');if(note&&['home','settings'].includes(t))note.hidden=true;
  if(heading&&!isMontrealMenuOwner(p))heading.hidden=true;
