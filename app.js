@@ -341,21 +341,23 @@ $('#closeMontrealAccess').onclick=()=>$('#montrealAccessDialog').close();
 function openEmployee(id){editingEmployee=employees.find(e=>e.id===id)||null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
 function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
- const f=$('#teamForm'),section=$('#montrealEmployeeOptions'),note=$('#montrealEmployeeOptionsNote');
- if(selectedDealership!==DEALER||!canManageAccess(profile)||!uid||!section||editingEmployee?.id!==employeeId)return;
+ const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
+ if(selectedDealership!==DEALER||!canManageAccess(profile)||!editingEmployee||editingEmployee.id!==employeeId)return;
+ if(!uid){
+  note.textContent='Ces préférences seront conservées dans la fiche et appliquées automatiquement lors de la création de l’accès.';
+  return;
+ }
  try{
   const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');
   if(error)throw error;
   if(editingEmployee?.id!==employeeId||editingUser?.uid!==uid)return;
   const prefs=(data||[]).find(row=>row.uid===uid);
-  if(!prefs)throw Error('Aucun compte actif trouvé pour cet employé.');
+  if(!prefs)throw Error('Aucun compte actif trouvé. Les préférences enregistrées dans la fiche seront conservées.');
   f.elements.canDelete.checked=!!prefs.canDelete;
   f.elements.lateDelivery.value=prefs.lateDelivery||'off';
   f.elements.inactivePreparation.value=prefs.inactivePreparation||'off';
-  for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=false;
-  note.textContent='Réglages enregistrés pour ce compte actif. Les courriels restent soumis à la configuration SMTP de Montréal.';
+  note.textContent='Réglages chargés pour ce compte actif. Les courriels restent soumis à la configuration SMTP de Montréal.';
  }catch(error){
-  for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=true;
   note.textContent=message(error);
  }
 }
@@ -396,8 +398,11 @@ function openTeam(uid){
  $('#roleField').hidden=!admin;$('#activeField').hidden=!admin;f.elements.email.readOnly=!!uid&&admin;
  const showMontrealOptions=selectedDealership===DEALER&&admin&&!!editingEmployee;
  $('#montrealEmployeeOptions').hidden=!showMontrealOptions;
- for(const key of ['canDelete','lateDelivery','inactivePreparation']){f.elements[key].disabled=true;if(key==='canDelete')f.elements[key].checked=false;else f.elements[key].value='off';}
- $('#montrealEmployeeOptionsNote').textContent=showMontrealOptions?(uid?'Chargement des réglages de cet utilisateur…':'Les notifications et le droit de suppression seront configurables après la création de son accès.'):'';
+ f.elements.canDelete.checked=!!editingEmployee?.canDelete;
+ f.elements.lateDelivery.value=editingEmployee?.lateDelivery||'off';
+ f.elements.inactivePreparation.value=editingEmployee?.inactivePreparation||'off';
+ for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=!showMontrealOptions||!!uid;
+ $('#montrealEmployeeOptionsNote').textContent=showMontrealOptions?(uid?'Chargement des réglages de cet utilisateur…':'Préférences configurables dès maintenant; elles seront appliquées à la création de son accès.'):'';
  if(showMontrealOptions&&uid&&editingUser?.active!==false)void loadMontrealEmployeeOptions(uid,editingEmployee.id);
  $('#teamDelete').hidden=!admin||!editingEmployee||editingEmployee.uid===user.uid||selectedDealership!==DEALER;
  f.elements.role.onchange=f.elements.department.onchange=updateAccessExplanation;updateAccessExplanation();
@@ -427,12 +432,13 @@ $('#teamForm').onsubmit=async e=>{
   if(editingUser?.uid===user.uid){access.role='admin';access.active=true;}
   if((sendInvitation||editingUser)&&!Object.hasOwn(DEPARTMENTS,data.department))throw Error('Précisez le département avant de modifier un compte ou d’envoyer une invitation.');
   if(sendInvitation&&!validEmail(data.email))throw Error('Ajoutez une adresse courriel valide pour envoyer une invitation.');
-  if(selectedDealership===DEALER&&editingEmployee&&editingUser?.uid&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled&&access.active){
-   const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:editingUser.uid,p_can_delete:f.elements.canDelete.checked,p_late_delivery:f.elements.lateDelivery.value,p_inactive_preparation:f.elements.inactivePreparation.value});
+  const montrealSettings=selectedDealership===DEALER&&editingEmployee&&admin&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
+  if(montrealSettings&&editingUser?.uid&&access.active){
+   const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:editingUser.uid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
    if(error)throw error;
-   if(editingUser.uid===user.uid){profile.ops={...profile.ops,canDelete:f.elements.canDelete.checked};updateOperationalAlerts();}
+   if(editingUser.uid===user.uid){profile.ops={...profile.ops,canDelete:montrealSettings.canDelete};updateOperationalAlerts();}
   }
-  const id=editingEmployee?.id||f.dataset.employeeId||('custom-'+newId()),employeeData={...data,...(admin?{accessRole:access.role}:{})};
+  const id=editingEmployee?.id||f.dataset.employeeId||('custom-'+newId()),employeeData={...data,...(admin?{accessRole:access.role}:{}),...(montrealSettings||{})};
   f.dataset.employeeId=id;
   if(editingUser){if(demo)team=team.map(u=>u.uid===editingUser.uid?{...u,...data,...access}:u);else await sdk.setDoc(sdk.doc(db,'users',editingUser.uid),{...data,...access,updatedAt:new Date().toISOString()},{merge:true});employeeData.uid=editingUser.uid;}
   if(demo){const exists=employees.find(e=>e.id===id);employees=exists?employees.map(e=>e.id===id?{...e,...employeeData}:e):[...employees,{id,...employeeData}];persistDemo();}
