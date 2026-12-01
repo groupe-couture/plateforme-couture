@@ -342,7 +342,7 @@ function openEmployee(id){editingEmployee=employees.find(e=>e.id===id)||null;ope
 function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
  const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
- if(selectedDealership!==DEALER||!canManageAccess(profile)||!editingEmployee||editingEmployee.id!==employeeId)return;
+ if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.id!==employeeId)return;
  if(!uid){
   note.textContent='Ces préférences seront conservées dans la fiche et appliquées automatiquement lors de la création de l’accès.';
   return;
@@ -363,7 +363,7 @@ async function loadMontrealEmployeeOptions(uid,employeeId){
  }
 }
 async function removeMontrealEmployee(){
- if(selectedDealership!==DEALER||!canManageAccess(profile)||!editingEmployee)return;
+ if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee)return;
  const employee=editingEmployee;
  if(employee.uid===user.uid)return;
  const linked=team.find(account=>account.uid===employee.uid);
@@ -397,7 +397,7 @@ function openTeam(uid){
  for(const k of ['name','poste','email','role','department'])f.elements[k].value=editingUser?.[k]||(k==='role'?'employe':'');
  f.elements.active.checked=editingUser?.active??true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||uid===user.uid;
  $('#roleField').hidden=!admin;$('#activeField').hidden=!admin;f.elements.email.readOnly=!!uid&&admin;
- const showMontrealOptions=selectedDealership===DEALER&&admin&&!!editingEmployee;
+ const showMontrealOptions=selectedDealership===DEALER&&(admin||profile.ops?.canManage===true)&&!!editingEmployee;
  $('#montrealEmployeeOptions').hidden=!showMontrealOptions;
  f.elements.canDelete.checked=!!editingEmployee?.canDelete;
  f.elements.lateDelivery.value=editingEmployee?.lateDelivery||'off';
@@ -405,7 +405,7 @@ function openTeam(uid){
  for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=!showMontrealOptions||!!uid;
  $('#montrealEmployeeOptionsNote').textContent=showMontrealOptions?(uid?'Chargement des réglages de cet utilisateur…':'Préférences configurables dès maintenant; elles seront appliquées à la création de son accès.'):'';
  if(showMontrealOptions&&uid&&editingUser?.active!==false)void loadMontrealEmployeeOptions(uid,editingEmployee.id);
- $('#teamDelete').hidden=!admin||!editingEmployee||editingEmployee.uid===user.uid||selectedDealership!==DEALER;
+ $('#teamDelete').hidden=(!admin&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.uid===user.uid||selectedDealership!==DEALER;
  f.elements.role.onchange=f.elements.department.onchange=updateAccessExplanation;updateAccessExplanation();
  f.dataset.employeeId='';
  $('#teamSaveAndInvite').hidden=!admin||demo||location.pathname!=='/levis-subaru/'||uid===user.uid;
@@ -433,7 +433,7 @@ $('#teamForm').onsubmit=async e=>{
   if(editingUser?.uid===user.uid){access.role='admin';access.active=true;}
   if((sendInvitation||editingUser)&&!Object.hasOwn(DEPARTMENTS,data.department))throw Error('Précisez le département avant de modifier un compte ou d’envoyer une invitation.');
   if(sendInvitation&&!validEmail(data.email))throw Error('Ajoutez une adresse courriel valide pour envoyer une invitation.');
-  const montrealSettings=selectedDealership===DEALER&&editingEmployee&&admin&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
+  const montrealSettings=selectedDealership===DEALER&&editingEmployee&&(admin||profile.ops?.canManage===true)&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
   if(montrealSettings&&editingUser?.uid&&access.active){
    const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:editingUser.uid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
    if(error)throw error;
