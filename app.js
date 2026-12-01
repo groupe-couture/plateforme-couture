@@ -519,9 +519,13 @@ async function applyDealerContext(scope){
  let readable=memberships;if(scope.canReadGroup)try{readable=await createCentralReporting(db).dealerships();}catch{toast('La liste des autres concessions n’a pas pu être chargée. Actualisez la page.');}
  if(scope.userId!==user?.uid)return;workspaceScope=scope;
  applyPlatformBrand(selectedDealership);document.title=m.name+' · Groupe Couture';document.querySelector('main>header .eyebrow').textContent=m.name+' / OPÉRATIONS';
- const choices=workspaceNavigation(scope,readable);document.querySelector('#concessionPicker')?.closest('label').remove();
+ document.querySelector('#concessionPicker')?.closest('label').remove();
+ const canSwitchMontrealConcession=scope.userId==='85f95fbc-0880-465e-8fa0-01228806aee7';
+ if(selectedDealership!=='montreal-mitsubishi'||canSwitchMontrealConcession){
+ const choices=workspaceNavigation(scope,readable);
  const label=document.createElement('label');label.className='workspace-picker';label.textContent='Concession';const pick=document.createElement('select');pick.id='concessionPicker';pick.setAttribute('aria-label','Choisir une concession autorisée');
  pick.innerHTML=choices.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+(d.destination==='reports'?' · rapports':'')+'</option>').join('');pick.value=selectedDealership;pick.onchange=()=>{const item=choices.find(d=>d.id===pick.value);if(item)location.href=platformDestination(item);};label.append(pick);document.querySelector('aside>.brand').after(label);
+ }
  if(selectedDealership!=='levis-subaru'){enableManualDeliveryAssignments($('#recordForm'));document.querySelector('main>footer').firstChild.textContent=m.name+' · Version '+APP_VERSION+' ';}
 }
 let workspaceScope=null,workspacePilotageKey='',workspacePilotageData=null,workspacePilotageGeneration=0;
