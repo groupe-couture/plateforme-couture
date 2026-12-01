@@ -538,7 +538,7 @@ function renderWorkspacePilotage(){
  $('#pageTitle').textContent='Pilotage de la concession';$('#subtitle').textContent='Objectifs du mois et de l’année · priorités et actions à suivre';$('#add').hidden=true;$('#metrics').innerHTML='';$('#toolbar').innerHTML='<button id="workspaceResultsReload">Actualiser les résultats</button><button id="workspacePreparation">Préparation VO</button><button id="workspaceDeliveries">Livraisons</button><button id="workspaceReports">Compléter / valider les rapports</button>';
  if(selectedDealership==='montreal-mitsubishi')$('#workspaceDeliveries')?.remove();
  $('#workspaceResultsReload').onclick=()=>{workspacePilotageKey='';render();};for(const [id,next]of [['workspacePreparation','vo'],['workspaceDeliveries','deliveries'],['workspaceReports','reports']]){const button=$('#'+id);if(button)button.onclick=()=>{tab=next;render();};}
- $('#content').innerHTML='<div id="workspacePilotage"></div>';const target=$('#workspacePilotage'),key=user.uid+'|'+selectedDealership+'|'+monthKey().slice(0,4);
+ $('#content').innerHTML='<div id="workspacePilotage"></div>';const target=$('#workspacePilotage');target.classList.toggle('montreal-pilotage-scope',selectedDealership==='montreal-mitsubishi');const key=user.uid+'|'+selectedDealership+'|'+monthKey().slice(0,4);
  if(demo){target.innerHTML='<p class="notice">L’accueil de pilotage utilise les données du serveur dans la plateforme connectée.</p>';return;}
  if(workspacePilotageKey===key&&workspacePilotageData){workspacePilotage.mount(target,{dealershipId:selectedDealership,month:monthKey()});return;}
  if(workspacePilotageKey===key){target.textContent='Chargement du pilotage…';return;}
