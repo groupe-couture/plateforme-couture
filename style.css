@@ -16,3 +16,12 @@ small{font-size:.854167em}aside{overflow-y:auto}#recordForm fieldset{margin:20px
 
 /* Visible, non-colour-only preparation states in the list. */
 .preparation-summary{white-space:normal;min-width:300px;max-width:440px}.preparation-icons{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px}.preparation-step{display:flex;flex-direction:column;align-items:center;gap:3px;width:72px;text-align:center}.preparation-step-label{font-size:.7rem;line-height:1.2;color:var(--text,#183b56);font-weight:600;overflow-wrap:anywhere}.preparation-step-status{font-size:.7rem;line-height:1.2;color:#526170}.preparation-step.done .preparation-step-status{color:#207049}.preparation-step.ongoing .preparation-step-status{color:#245fab}.preparation-blocker-label{display:inline-block;max-width:340px;color:#995000;font-size:.8rem;font-weight:600;vertical-align:middle;overflow-wrap:anywhere}.preparation-blocker-icon{margin-top:8px;margin-left:0;margin-right:5px}
+
+/* Montreal employee access controls */
+.employee-notification-settings{margin:20px 0;padding:18px;background:#f7f9fb;border:1px solid var(--line);border-radius:10px}
+.employee-notification-settings h3{margin:0 0 12px}
+.employee-notification-settings .check{margin:8px 0 16px;color:var(--ink)}
+.employee-notification-settings .form-grid{margin-top:12px}
+.employee-notification-settings .muted{font-size:.875rem;margin:12px 0 0}
+#teamDelete.danger{margin-right:auto;color:#a3212d;border-color:#dca4aa;background:#fff7f7}
+@media(max-width:700px){.employee-notification-settings{padding:14px}}
