@@ -33,7 +33,7 @@ import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.16';
 const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).get('demo')==='1';
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.16';
+const APP_VERSION='1.21.17';
 let montrealPrefs={},montrealPrefRequest=0,localTeamPrefs={};let lastWorkspaceReleaseCheck=0;
 async function checkPublishedWorkspace(){if(Date.now()-lastWorkspaceReleaseCheck<15000)return false;lastWorkspaceReleaseCheck=Date.now();return checkWorkspaceRelease({currentVersion:APP_VERSION,href:location.href});}
 let metricUnsubs=[],metricYear='',departmentData={},objectiveView='vente';
