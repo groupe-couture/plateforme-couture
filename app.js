@@ -5,7 +5,7 @@ import {preserveSelectValue,enableManualDeliveryAssignments,mountDepartmentDirec
 import {mountRosterReadiness} from './access-readiness.mjs?v=1.21.14';
 import {createSubscriptionErrors} from './subscription-errors.mjs?v=1.21.14';
 import {checkWorkspaceRelease} from './workspace-release.mjs?v=1.21.19';
-import {createPilotageUI} from './pilotage-ui.mjs?v=1.21.14';
+import {createPilotageUI} from './pilotage-ui.1.21.20.mjs';
 import {createManagementApi} from './management-api.mjs?v=1.21.14';
 import {createPasswordFlow,cleanPasswordUrl,RECOVERY_EXPIRED} from './password-flow.mjs?v=1.21.14';
 import {applyPlatformBrand} from './branding.mjs?v=1.21.14';
@@ -13,18 +13,18 @@ import {createCentralReportingUI} from './central-reporting-ui.mjs?v=1.21.14';
 import {readAccessContext} from './access-context.mjs?v=1.21.14';
 import {createCentralReporting} from './central-reporting-core.mjs?v=1.21.14';
 import {workspaceNavigation,platformDestination,syncPilotNavigation} from './platform-navigation.mjs?v=1.21.14';
-import {canViewModule,canViewGroup,initialWorkspaceView} from './permissions.mjs?v=1.21.14';
+import {canViewModule as baseCanViewModule,canViewGroup,initialWorkspaceView} from './permissions.mjs?v=1.21.14';
 import {createBilling} from './billing-ui.mjs?v=1.21.14';
 import {createDossierService} from './dossier.mjs?v=1.21.16-r2';
 import {createOperations} from './operations-ui.mjs?v=1.21.14';
 import {saleErrors} from './reporting.mjs?v=1.21.14';
-import {createModules} from './modules-ui.mjs?v=1.21.14';
+import {createModules} from './modules-ui.1.21.20.mjs';
 import {stampPreparation,preparationDateErrors} from './preparation-history.mjs?v=1.21.14';
 import {ROLES,parseRoster,draftErrors,newId,validEmail,employeeDepartmentGroups} from './invitations.mjs?v=1.21.14';
 import {urgentDelivery,reminderDelivery,deliveryReady} from './delivery.mjs?v=1.21.16';
 import {recordErrors} from './record-validation.mjs?v=1.21.14';
 import {preparationSummary} from './preparation-view.1.21.15.mjs';
-import {TEAM_VIEWS,ACCESS_FIELDS,SUBMENUS,canViewSubcategory,availableSubcategories,canViewTeam,availableTeamViews,canEditObjectives,canManageAccess} from './permissions.mjs?v=1.21.14';
+import {TEAM_VIEWS,ACCESS_FIELDS,SUBMENUS,canViewSubcategory as baseCanViewSubcategory,availableSubcategories as baseAvailableSubcategories,canViewTeam,availableTeamViews,canEditObjectives,canManageAccess} from './permissions.mjs?v=1.21.14';
 import {SECTIONS,departmentSummary} from './objectives.mjs?v=1.21.14';
 import {DEPARTMENTS} from './departments.mjs?v=1.21.14';
 import {STEPS,objectiveSummary,stepsFor,STATES,today,dayKey,dateObj,age,complete,progress,counts,preparationQueue,defaultSteps,validate,esc} from './domain.mjs?v=1.21.14';
@@ -34,6 +34,10 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 let accessReadinessOpen=false;
 const APP_VERSION='1.21.18';
+// Local presentation restrictions never grant server permissions.
+const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
+const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
+const canViewModule=(p,t)=>baseCanViewModule(p,t)&&!(p?.dealershipId==='montreal-mitsubishi'&&(t==='home'&&!['admin','dg'].includes(p.role)||t==='settings'&&!availableSubcategories(p,'settings').length));
 let montrealPrefs={},montrealPrefRequest=0,localTeamPrefs={};let lastWorkspaceReleaseCheck=0;
 async function checkPublishedWorkspace(){if(Date.now()-lastWorkspaceReleaseCheck<15000)return false;lastWorkspaceReleaseCheck=Date.now();return checkWorkspaceRelease({currentVersion:APP_VERSION,href:location.href});}
 let metricUnsubs=[],metricYear='',departmentData={},objectiveView='vente';
@@ -529,16 +533,18 @@ async function applyDealerContext(scope){
  if(selectedDealership!=='levis-subaru'){enableManualDeliveryAssignments($('#recordForm'));document.querySelector('main>footer').firstChild.textContent=m.name+' · Version '+APP_VERSION+' ';}
 }
 let workspaceScope=null,workspacePilotageKey='',workspacePilotageData=null,workspacePilotageGeneration=0;
-const workspacePilotage=createPilotageUI({onMonth:m=>{calendarDate=dateObj(m+'-01');},onObjectives:({month,department})=>{calendarDate=dateObj(month+'-01');tab='settings';objectiveView=({vn:'vente',vo:'vente',service:'service',parts:'piece'}[department]||'vente');render();if(objectiveView==='vente'){const form=$('#goalForm');form?.closest('details')?.setAttribute('open','');form?.scrollIntoView({block:'center'});}},onReport:({department,month,preferredKind,preferredSource})=>{const source=preferredSource||(workspacePilotageData?.submissions.some(s=>s.snapshot?.endDate?.startsWith(month))?'official':'history');location.href='./groupe/plateforme.html?screen=reports&concession='+encodeURIComponent(selectedDealership)+'&source='+source+'&department='+department+'&month='+month+'&view='+(preferredKind||(['service','parts'].includes(department)||source==='official'?'monthly_final':'month_to_date'));}});
+const workspacePilotage=createPilotageUI({onMonth:m=>{calendarDate=dateObj(m+'-01');},onObjectives:({month,department})=>{calendarDate=dateObj(month+'-01');tab='settings';objectiveView=({vn:'vente',vo:'vente',service:'service',parts:'piece'}[department]||'vente');if(selectedDealership==='montreal-mitsubishi'&&['vn','vo'].includes(department))modules.selectWeeklyKind(department.toUpperCase());render();if(objectiveView==='vente'){const form=$('#goalForm');form?.closest('details')?.setAttribute('open','');form?.scrollIntoView({block:'center'});}},onReport:({department,month,preferredKind,preferredSource})=>{const source=preferredSource||(workspacePilotageData?.submissions.some(s=>s.snapshot?.endDate?.startsWith(month))?'official':'history');location.href='./groupe/plateforme.html?screen=reports&concession='+encodeURIComponent(selectedDealership)+'&source='+source+'&department='+department+'&month='+month+'&view='+(preferredKind||(['service','parts'].includes(department)||source==='official'?'monthly_final':'month_to_date'));}});
 function renderWorkspacePilotage(){
  $('#pageTitle').textContent='Pilotage de la concession';$('#subtitle').textContent='Objectifs du mois et de l’année · priorités et actions à suivre';$('#add').hidden=true;$('#metrics').innerHTML='';$('#toolbar').innerHTML='<button id="workspaceResultsReload">Actualiser les résultats</button><button id="workspacePreparation">Préparation VO</button><button id="workspaceDeliveries">Livraisons</button><button id="workspaceReports">Compléter / valider les rapports</button>';
- $('#workspaceResultsReload').onclick=()=>{workspacePilotageKey='';render();};for(const [id,next]of [['workspacePreparation','vo'],['workspaceDeliveries','deliveries'],['workspaceReports','reports']])$('#'+id).onclick=()=>{tab=next;render();};
+ if(selectedDealership==='montreal-mitsubishi')$('#workspaceDeliveries')?.remove();
+ $('#workspaceResultsReload').onclick=()=>{workspacePilotageKey='';render();};for(const [id,next]of [['workspacePreparation','vo'],['workspaceDeliveries','deliveries'],['workspaceReports','reports']]){const button=$('#'+id);if(button)button.onclick=()=>{tab=next;render();};}
  $('#content').innerHTML='<div id="workspacePilotage"></div>';const target=$('#workspacePilotage'),key=user.uid+'|'+selectedDealership+'|'+monthKey().slice(0,4);
  if(demo){target.innerHTML='<p class="notice">L’accueil de pilotage utilise les données du serveur dans la plateforme connectée.</p>';return;}
  if(workspacePilotageKey===key&&workspacePilotageData){workspacePilotage.mount(target,{dealershipId:selectedDealership,month:monthKey()});return;}
  if(workspacePilotageKey===key){target.textContent='Chargement du pilotage…';return;}
  workspacePilotageKey=key;const token=++workspacePilotageGeneration,api=createCentralReporting(sdk.client);target.textContent='Chargement des résultats autorisés…';
- Promise.all([api.dealerships(),api.history(selectedDealership),api.submissions(selectedDealership)]).then(([dealerships,history,submissions])=>{if(token!==workspacePilotageGeneration||key!==workspacePilotageKey)return;workspacePilotageData={dealerships,history,submissions,access:workspaceScope,management:createManagementApi(sdk.client)};workspacePilotage.update(workspacePilotageData);if(tab==='home')render();}).catch(e=>{if(token!==workspacePilotageGeneration)return;workspacePilotageKey='';if(tab==='home'&&$('#workspacePilotage'))$('#workspacePilotage').textContent='Chargement impossible : '+e.message;});
+ const weekly=selectedDealership==='montreal-mitsubishi'?Promise.all(['weeklyReports','monthlyPlans'].map(c=>sdk.getDocs(sdk.collection(db,c)).then(s=>s.docs.map(d=>({...d.data(),id:d.id}))))).then(([weeklyReports,monthlyPlans])=>({weeklyReports,monthlyPlans})).catch(()=>({weeklyUnavailable:true})):Promise.resolve({});
+ Promise.all([api.dealerships(),api.history(selectedDealership),api.submissions(selectedDealership),weekly]).then(([dealerships,history,submissions,localKpi])=>{if(token!==workspacePilotageGeneration||key!==workspacePilotageKey)return;workspacePilotageData={dealerships,history,submissions,...localKpi,access:workspaceScope,management:createManagementApi(sdk.client)};workspacePilotage.update(workspacePilotageData);if(tab==='home')render();}).catch(e=>{if(token!==workspacePilotageGeneration)return;workspacePilotageKey='';if(tab==='home'&&$('#workspacePilotage'))$('#workspacePilotage').textContent='Chargement impossible : '+e.message;});
 }
 const central=createCentralReportingUI({state:()=>({profile,user,demo,sdk}),render,toast});
 const modules=createModules({state:()=>({profile,user,demo,sdk,db,tab,month:monthKey(),records,employees,goals,departmentData,objectiveView,teamView}),render,fail,toast,setMonth:m=>{calendarDate=dateObj(m+'-01');},navigate:(next,sub)=>{if(next==='group'){location.href='./groupe/plateforme.html';return;}modules.leave();tab=next;if(next==='settings'&&sub)objectiveView=sub;if(next==='team'&&sub)teamView=sub;filter='all';search='';render();},renderLegacySettings:renderSettings,getProducts:()=>operations.getProducts(),getWholesale:()=>operations.getWholesale(),operationsStatus:()=>operations.status(),renderSalesTools:view=>operations.renderSalesTools(view),selectedProducts:(ids,old)=>operations.selectedProducts(ids,old),saveSale:(sale,financials)=>dossierService.save({sale,financials}),prepareSale:(vehicle,sale)=>openRecord(vehicle.id,undefined,sale)});
