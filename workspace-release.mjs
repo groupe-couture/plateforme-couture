@@ -3,10 +3,21 @@ export function workspaceReleaseTarget(release,href){
  const target=new URL(href);if(!['https:','http:'].includes(target.protocol))return null;
  target.searchParams.set('v',release.version);return target.href;
 }
+function compareVersions(a,b){
+ const left=a.split('.').map(Number),right=b.split('.').map(Number);
+ for(let i=0;i<3;i++){if(left[i]!==right[i])return left[i]-right[i];}
+ return 0;
+}
 export async function checkWorkspaceRelease({currentVersion,href,fetcher=globalThis.fetch,navigate=url=>location.replace(url)}){
  try{
   const response=await fetcher(new URL('./groupe/release.json',href),{cache:'no-store',signal:AbortSignal.timeout(5000)});
-  if(!response.ok)return false;const release=await response.json();if(release.version===currentVersion)return false;
-  const target=workspaceReleaseTarget(release,href);if(!target)return false;navigate(target);return true;
+  if(!response.ok)return false;
+  const release=await response.json();
+  // A newer published release may redirect this workspace. An older group release
+  // must never force a newer concession app into a same-URL reload loop.
+  if(compareVersions(release.version,currentVersion)<=0)return false;
+  const target=workspaceReleaseTarget(release,href);
+  if(!target||target===href)return false;
+  navigate(target);return true;
  }catch{return false;}
 }
