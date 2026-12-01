@@ -4,7 +4,7 @@ import {archivePreparation,restorePreparation,archivedPreparations,preparationAr
 import {preserveSelectValue,enableManualDeliveryAssignments,mountDepartmentDirectory} from './preserve-select-value.mjs?v=1.21.14';
 import {mountRosterReadiness} from './access-readiness.mjs?v=1.21.14';
 import {createSubscriptionErrors} from './subscription-errors.mjs?v=1.21.14';
-import {checkWorkspaceRelease} from './workspace-release.mjs?v=1.21.14';
+import {checkWorkspaceRelease} from './workspace-release.mjs?v=1.21.19';
 import {createPilotageUI} from './pilotage-ui.mjs?v=1.21.14';
 import {createManagementApi} from './management-api.mjs?v=1.21.14';
 import {createPasswordFlow,cleanPasswordUrl,RECOVERY_EXPIRED} from './password-flow.mjs?v=1.21.14';
