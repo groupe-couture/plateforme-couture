@@ -1,0 +1,7 @@
+/* Only the Montréal workspace is affected. */
+[data-pilotage-department="vn"] .pilotage-numbers,[data-pilotage-department="vo"] .pilotage-numbers{min-width:0}
+.montreal-pilotage-scope [data-pilotage-department="vn"] .pilotage-numbers,.montreal-pilotage-scope [data-pilotage-department="vo"] .pilotage-numbers{display:flex;align-items:baseline;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.montreal-pilotage-scope [data-pilotage-department="vn"] .pilotage-numbers>span,.montreal-pilotage-scope [data-pilotage-department="vo"] .pilotage-numbers>span{display:inline;margin:0;white-space:nowrap}
+.mtl-pilot-averages{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:16px 0 4px;border-top:1px solid #e3ebef;padding-top:12px}
+.mtl-pilot-averages dt{font-size:12px;color:#526c7a;line-height:1.4}.mtl-pilot-averages dd{margin:4px 0;font-weight:700;font-size:17px;color:#12394f}
+.mtl-pilot-weekly{margin:28px 0}.mtl-weekly-card{margin:16px 0}.mtl-weekly-card h3{padding:14px 20px;margin:0}.mtl-weekly-card table{width:100%;min-width:500px;border-collapse:collapse;font-size:14px}.mtl-weekly-card td,.mtl-weekly-card th{padding:10px 14px;border-top:1px solid #e3ebef;text-align:right;white-space:nowrap}.mtl-weekly-card td:first-child,.mtl-weekly-card th:first-child{text-align:left;white-space:normal}.mtl-weekly-section{background:#eef3f6}.mtl-weekly-card>p{padding:12px 20px;font-size:13px}
