@@ -434,10 +434,11 @@ $('#teamForm').onsubmit=async e=>{
   if((sendInvitation||editingUser)&&!Object.hasOwn(DEPARTMENTS,data.department))throw Error('Précisez le département avant de modifier un compte ou d’envoyer une invitation.');
   if(sendInvitation&&!validEmail(data.email))throw Error('Ajoutez une adresse courriel valide pour envoyer une invitation.');
   const montrealSettings=selectedDealership===DEALER&&editingEmployee&&(admin||profile.ops?.canManage===true)&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
-  if(montrealSettings&&editingUser?.uid&&access.active){
-   const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:editingUser.uid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
+  const montrealPrefsUid=editingEmployee?.uid||editingUser?.uid;
+  if(montrealSettings&&montrealPrefsUid&&access.active){
+   const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:montrealPrefsUid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
    if(error)throw error;
-   if(editingUser.uid===user.uid){profile.ops={...profile.ops,canDelete:montrealSettings.canDelete};updateOperationalAlerts();}
+   if(montrealPrefsUid===user.uid){profile.ops={...profile.ops,canDelete:montrealSettings.canDelete};updateOperationalAlerts();}
   }
   const id=editingEmployee?.id||f.dataset.employeeId||('custom-'+newId()),employeeData={...data,...(admin?{accessRole:access.role}:{}),...(montrealSettings||{})};
   f.dataset.employeeId=id;
