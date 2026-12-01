@@ -356,6 +356,7 @@ async function loadMontrealEmployeeOptions(uid,employeeId){
   f.elements.canDelete.checked=!!prefs.canDelete;
   f.elements.lateDelivery.value=prefs.lateDelivery||'off';
   f.elements.inactivePreparation.value=prefs.inactivePreparation||'off';
+  for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=false;
   note.textContent='Réglages chargés pour ce compte actif. Les courriels restent soumis à la configuration SMTP de Montréal.';
  }catch(error){
   note.textContent=message(error);
