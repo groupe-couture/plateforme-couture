@@ -54,6 +54,16 @@ function syncMontrealDailyNavigation(root,p,t){
  }
  if(p?.dealershipId!=='montreal-mitsubishi'){syncPilotNavigation(root,t);return;}
  const heading=root.querySelector('#optionalNavigationHeading');
+ // Montréal retains management tools in the owner's optional section.
+ const operations=root.querySelector('nav>[data-tab="operations"]');
+ const billingButton=root.querySelector('nav>[data-tab="billing"]');
+ if(heading&&operations&&billingButton){
+  operations.setAttribute('data-pilot-optional','true');
+  if(!operations.querySelector('small')){
+   const label=root.createElement('small');label.textContent=' · Facultatif';operations.append(label);
+  }
+  billingButton.before(operations);
+ }
  const preparation=root.querySelector('nav>[data-tab="vo"]');
  for(const key of ['home','settings']){
   const button=root.querySelector('nav>[data-tab="'+key+'"]');
