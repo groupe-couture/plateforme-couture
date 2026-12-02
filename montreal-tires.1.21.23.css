@@ -1,0 +1,24 @@
+.mtl-tire-root{--tire-line:#e2e5e8;--tire-muted:#617381;color:inherit}
+.mtl-tire-top,.mtl-tire-actions,.mtl-tire-tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mtl-tire-top{justify-content:space-between;margin:10px 0 22px}
+.mtl-tire-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.mtl-tire-summary article,.mtl-tire-compare section,.mtl-tire-result{padding:18px 22px;border:1px solid var(--tire-line,#e2e5e8);border-radius:12px;background:#fff}
+.mtl-tire-summary span{display:block;font-size:13px;color:var(--tire-muted)}.mtl-tire-summary strong{font-size:30px;display:block;margin-top:8px}
+.mtl-tire-filters{display:grid;grid-template-columns:minmax(180px,2fr) repeat(3,minmax(120px,1fr));gap:12px}
+.mtl-tire-root label,.mtl-tire-dialog label{display:grid;gap:6px;font-size:14px;min-width:0}
+.mtl-tire-root input,.mtl-tire-root select,.mtl-tire-dialog input,.mtl-tire-dialog select,.mtl-tire-dialog textarea{width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid #d5dce1;border-radius:7px;background:white;color:inherit;font:inherit}
+.mtl-tire-table-wrap{overflow:auto;border:1px solid var(--tire-line,#e2e5e8);border-radius:10px;background:white}
+.mtl-tire-table-wrap table{width:100%;border-collapse:collapse;min-width:650px;font-size:13px}
+.mtl-tire-table-wrap th,.mtl-tire-table-wrap td{padding:12px 10px;border-bottom:1px solid #ebeff1;text-align:left;vertical-align:middle}
+.mtl-tire-table-wrap th{background:#f1f4f6;white-space:nowrap;font-size:12px}
+.mtl-tire-table-wrap td small{display:block;margin-top:6px;color:#617381}
+.mtl-tire-table-wrap .mtl-tire-depth{font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.mtl-tire-table-wrap td:last-child{white-space:nowrap}.mtl-tire-table-wrap button{padding:7px 9px;font-size:12px}
+.mtl-tire-tag{display:inline-block;white-space:nowrap;padding:4px 8px;border-radius:6px;font-size:12px;background:#edf0f2;color:#334754}
+.mtl-tire-mags{background:#dbe9fa;color:#164c83}.mtl-tire-rim{background:#dff0e3;color:#225c38}.mtl-tire-seul{background:#f8e4e6;color:#8b2430}.mtl-tire-hiver{background:#e0edf7;color:#205b85}.mtl-tire-ete{background:#faefcf;color:#795b1b}.mtl-tire-available{background:#e3f2e6;color:#245a36}.mtl-tire-reserved{background:#fff0d8;color:#78531d}
+.mtl-tire-muted{font-size:13px;color:#617381;margin:14px 0}.mtl-tire-empty{text-align:center!important;padding:32px!important}
+.mtl-tire-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.mtl-tire-compare h3,.mtl-tire-result h3{margin:0 0 14px}.mtl-tire-size{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mtl-tire-result{margin-top:16px}.mtl-tire-result .mtl-tire-table-wrap table{min-width:330px}.mtl-tire-delta{font-size:32px;font-weight:700;margin:0}.mtl-tire-safety{font-size:13px;line-height:1.6;padding:14px;border:1px solid #d7dfe4;border-radius:8px;background:#f7f9fa}.mtl-tire-error,[data-tire-calc-error],[data-tire-save-error]{color:#a32231}
+.mtl-tire-dialog{width:min(720px,calc(100% - 28px));max-height:90vh;overflow:auto;box-sizing:border-box;border:1px solid #d5dce1;border-radius:14px;background:#fff;padding:24px;color:#203b4c}.mtl-tire-dialog::backdrop{background:#10202b80}.mtl-tire-dialog form{display:grid;gap:12px}.mtl-tire-dialog h2,.mtl-tire-dialog h3{margin:0}.mtl-tire-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mtl-tire-depth-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.mtl-tire-dialog .mtl-tire-actions{justify-content:flex-end}
+@media(max-width:1000px){.mtl-tire-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.mtl-tire-compare{grid-template-columns:1fr}}
+@media(max-width:550px){.mtl-tire-summary{gap:6px}.mtl-tire-summary article{padding:10px}.mtl-tire-summary span{font-size:11px}.mtl-tire-summary strong{font-size:24px}.mtl-tire-filters,.mtl-tire-form-grid,.mtl-tire-depth-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mtl-tire-dialog{padding:16px}.mtl-tire-compare section{padding:14px}}
