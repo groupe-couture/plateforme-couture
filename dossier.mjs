@@ -46,7 +46,7 @@ export function dossierPlan({vehicle:inputVehicle,sale:inputSale,oldVehicle,oldS
  vehicle=reconcilePreparationArchive(vehicle);
  const history=[...(oldVehicle?.history||[]),{at:now,by:author,message:!oldVehicle?.preparationArchivedAt&&vehicle.preparationArchivedAt?'Préparation prête et archivée':oldVehicle?.preparationArchivedAt&&!vehicle.preparationArchivedAt?'Préparation remise dans la file active':inputSale?'Vente et dossier véhicule liés / mis à jour':'Dossier commun mis à jour'}].slice(-100);
  vehicle={...vehicle,...stampPreparation(oldVehicle,vehicle),createdAt:oldVehicle?.createdAt||now,updatedAt:now,version:(oldVehicle?.version||0)+1,history};
- if(dealership===DEALER&&vehicle.type==='VO')vehicle.preparationActivityAt=preparationActivity(oldVehicle,vehicle,now);
+ if([DEALER,'levis-subaru'].includes(dealership)&&vehicle.type==='VO')vehicle.preparationActivityAt=preparationActivity(oldVehicle,vehicle,now);
  if(sale)sale={...sale,createdAt:oldSale?.createdAt||now,updatedAt:now,version:(oldSale?.version||0)+1};
  return {vehicle,sale};
 }
