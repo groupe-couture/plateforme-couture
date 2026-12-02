@@ -162,12 +162,12 @@ function showRecordErrors(errors){
  f.elements[fields[0]]?.focus();
 }
 async function refreshMontrealPrefs(){
- if(demo||selectedDealership!==DEALER||!user||!profile||!sdk.client)return;const uid=user.uid,request=++montrealPrefRequest;
- try{const {data,error}=await sdk.client.rpc('gc_montreal_own_preferences');if(error)throw error;if(request!==montrealPrefRequest||uid!==user?.uid||!profile)return;const changed=profile.ops?.canManage!==data?.canManage;montrealPrefs=data||{};profile.ops=montrealPrefs;updateOperationalAlerts();if(changed&&tab==='team'&&!$('#montrealAccessDialog').open)render();}
+ if(demo||!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||!user||!profile||!sdk.client)return;const uid=user.uid,request=++montrealPrefRequest;
+ try{const {data,error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_own_preferences':'gc_montreal_own_preferences');if(error)throw error;if(request!==montrealPrefRequest||uid!==user?.uid||!profile)return;const changed=profile.ops?.canManage!==data?.canManage;montrealPrefs=data||{};profile.ops=montrealPrefs;updateOperationalAlerts();if(changed&&tab==='team'&&!$('#montrealAccessDialog').open)render();}
  catch{if(uid===user?.uid&&profile&&request===montrealPrefRequest){montrealPrefs={};profile.ops={};updateOperationalAlerts();}}
 }
 function updateOperationalAlerts(){
- const root=$('#montrealAlerts');if(selectedDealership!==DEALER){root.hidden=true;return;}renderOperationalAlerts(root,operationalAlerts(records,profile));
+ const root=$('#montrealAlerts');if(!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)){root.hidden=true;return;}renderOperationalAlerts(root,operationalAlerts(records,profile));
  root.querySelectorAll('[data-alert-id]').forEach(b=>b.onclick=()=>{const target=b.dataset.alertKind==='delivery'?'deliveries':'vo';if(!canViewModule(profile,target)||!ready)return;tab=target;preparationView='active';render();openRecord(b.dataset.alertId);});
 }
 function refreshTimeSensitive(){
@@ -191,7 +191,7 @@ function populateDeliveryAssignments(form){
   for(const name of names){const option=new Option(name,name);option.dataset.authenticatedAssignment='true';select.add(option);}select.value='';
  }
 }
-function openRecord(id,date,sourceSale){const v=id?records.find(v=>v.id===id):null;if(!ready)return;if(!modules.isLoaded()){toast('Les ventes sont en cours de chargement. Réessayez dans un instant.');return;}editing=v?structuredClone(v):null;const f=$('#recordForm');f.reset();populateDeliveryAssignments(f);clearRecordErrors();$('#formError').textContent='';$('#dialogTitle').textContent=v?`${v.stock} · ${v.model}`:'Nouveau dossier';for(const k of ['stock','type','model','color','vin','arrival','location','keys','blocker','notes','prepFinishedOn'])f.elements[k].value=v?.[k]??(k==='arrival'?today():k==='type'?'VO':k==='location'?'Concession':'');f.elements.stock.readOnly=!!v;f.elements.type.disabled=!!v;workingSteps=structuredClone(v?.steps||defaultSteps(f.elements.type.value));const delivery=v?.delivery;for(const field of ['finance','driver'])preserveSelectValue(f.elements[field],delivery?.[field]);f.elements.hasDelivery.checked=!!delivery||!!sourceSale||tab!=='vo';syncDeliveryFields();renderSteps();for(const [field,key]of [['client','client'],['advisor','advisor'],['deliveryDate','date'],['deliveryTime','time'],['deliveryStatus','status'],['actualDate','actualDate'],['driver','driver'],['promises','promises'],['finance','finance'],['parts','parts']])f.elements[field].value=delivery?.[key]??(field==='deliveryDate'?date||today():field==='deliveryTime'?'13:00':field==='deliveryStatus'?'Demandée':['driver','finance'].includes(field)?'':'');syncDeliveryFields();$('#history').innerHTML=(v?.history||[]).slice().reverse().map(h=>`<p>${esc(h.at)} · ${esc(h.by)}<br>${esc(h.message)}</p>`).join('')||'<p>Aucun changement enregistré.</p>';$('#archive').hidden=!v;$('#deleteVehicle').hidden=selectedDealership!==DEALER||!canDeleteVehicle(profile,v)||!!(v&&modules.findSaleFor(v));slotInfo();prepareRecordLinks(v,sourceSale);$('#recordDialog').showModal();}
+function openRecord(id,date,sourceSale){const v=id?records.find(v=>v.id===id):null;if(!ready)return;if(!modules.isLoaded()){toast('Les ventes sont en cours de chargement. Réessayez dans un instant.');return;}editing=v?structuredClone(v):null;const f=$('#recordForm');f.reset();populateDeliveryAssignments(f);clearRecordErrors();$('#formError').textContent='';$('#dialogTitle').textContent=v?`${v.stock} · ${v.model}`:'Nouveau dossier';for(const k of ['stock','type','model','color','vin','arrival','location','keys','blocker','notes','prepFinishedOn'])f.elements[k].value=v?.[k]??(k==='arrival'?today():k==='type'?'VO':k==='location'?'Concession':'');f.elements.stock.readOnly=!!v;f.elements.type.disabled=!!v;workingSteps=structuredClone(v?.steps||defaultSteps(f.elements.type.value));const delivery=v?.delivery;for(const field of ['finance','driver'])preserveSelectValue(f.elements[field],delivery?.[field]);f.elements.hasDelivery.checked=!!delivery||!!sourceSale||tab!=='vo';syncDeliveryFields();renderSteps();for(const [field,key]of [['client','client'],['advisor','advisor'],['deliveryDate','date'],['deliveryTime','time'],['deliveryStatus','status'],['actualDate','actualDate'],['driver','driver'],['promises','promises'],['finance','finance'],['parts','parts']])f.elements[field].value=delivery?.[key]??(field==='deliveryDate'?date||today():field==='deliveryTime'?'13:00':field==='deliveryStatus'?'Demandée':['driver','finance'].includes(field)?'':'');syncDeliveryFields();$('#history').innerHTML=(v?.history||[]).slice().reverse().map(h=>`<p>${esc(h.at)} · ${esc(h.by)}<br>${esc(h.message)}</p>`).join('')||'<p>Aucun changement enregistré.</p>';$('#archive').hidden=!v;$('#deleteVehicle').hidden=!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||!canDeleteVehicle(profile,v)||!!(v&&modules.findSaleFor(v));slotInfo();prepareRecordLinks(v,sourceSale);$('#recordDialog').showModal();}
 function captureSteps(){const f=$('#recordForm');for(const [k] of STEPS.concat([['pieces','Pièces']])){const input=f.elements['step_'+k];if(input)workingSteps[k]={...workingSteps[k],status:input.value,note:f.elements['note_'+k].value.trim(),...(k!=='pieces'?{startedOn:f.elements['startedOn_'+k]?f.elements['startedOn_'+k].value:workingSteps[k]?.startedOn||'',finishedOn:f.elements['finishedOn_'+k]?f.elements['finishedOn_'+k].value:workingSteps[k]?.finishedOn||''}:{})};}}
 function renderSteps(){const f=$('#recordForm'),keys=tab==='vo'&&f.elements.type.value==='VO'?(f.elements.hasDelivery.checked?[...STEPS,['pieces','Pièces']]:STEPS):stepsFor({delivery:f.elements.hasDelivery.checked?{}:null});$('#prepEndLabel').hidden=f.elements.type.value!=='VO';$('#stepsForm').innerHTML=keys.map(([k,label])=>`<div class="step-row"><strong>${label}</strong><label>État<select name="step_${k}">${selectOptions(STATES,workingSteps[k]?.status||'À faire')}</select></label><label class="step-note">Note / travaux restants<input name="note_${k}" value="${esc(workingSteps[k]?.note||'')}" maxlength="1000"></label>${k!=='pieces'?`<label>Début<input name="startedOn_${k}" type="date" max="${today()}" value="${esc(workingSteps[k]?.startedOn||'')}"></label><label>Fin<input name="finishedOn_${k}" type="date" max="${today()}" value="${esc(workingSteps[k]?.finishedOn||'')}"></label>`:''}</div>`).join('');for(const [k]of keys){const el=f.elements['step_'+k];el.onchange=()=>{if(k==='pieces')return;const start=f.elements['startedOn_'+k],end=f.elements['finishedOn_'+k];if(el.value==='En cours'){if(!start.value)start.value=today();end.value='';}if(el.value==='Terminé'&&!end.value)end.value=today();if(['À faire','Non requis'].includes(el.value)){start.value='';end.value='';}};}}
 function slotInfo(){const date=$('#recordForm').elements.deliveryDate.value,items=slots(date,editing?.id);$('#slotInfo').textContent=items.length?`${items.length} autre(s) livraison(s) prévue(s) le ${date} : ${items.map(v=>v.delivery.time+' '+v.stock).join(' · ')}`:'Aucune autre livraison prévue à cette date.';}
@@ -339,7 +339,7 @@ function renderTeam(){
   html+=`<h3>${label}</h3><div class="table-wrap"><table><thead><tr><th>Nom</th><th>Poste</th><th>Courriel</th><th>Accès</th><th></th></tr></thead><tbody>${rows.map(e=>{const account=team.find(u=>u.uid===e.uid);const canInvite=admin&&!demo&&(selectedDealership===DEALER?(!e.uid||account?.invitationStatus==='pending'):location.pathname==='/levis-subaru/')&&validEmail(e.email)&&Object.hasOwn(DEPARTMENTS,e.department)&&account?.invitationStatus!=='active';return `<tr><td><strong>${esc(e.name)}</strong></td><td>${esc(e.poste)}</td><td>${esc(e.email||'À compléter')}</td><td>${e.uid?(account?.active===false?'Inactif':account?.invitationStatus==='active'?'Connecté':e.invitationStatus==='sent'?'Invitation envoyée':'Compte créé'):'À créer'}${admin?'<small>'+esc((account?.role||e.accessRole)==='dg'?'Directeur général':ROLES[account?.role||e.accessRole]||'Employé')+'</small>':''}</td><td><button data-employee="${esc(e.id)}">Modifier</button>${canInvite?` <button type="button" data-employee-invite="${esc(e.id)}">Envoyer invitation</button>`:""}</td></tr>`;}).join('')||'<tr><td colspan="5">Aucun employé renseigné.</td></tr>'}</tbody></table></div>`;
  }
  if(admin){const linked=new Set(employees.map(e=>e.uid));html+='<h3>Autres comptes existants</h3>'+team.filter(u=>!linked.has(u.uid)).map(u=>`<p>${esc(u.name)} · ${esc(u.poste||'Poste à préciser')} <button data-user="${esc(u.uid)}">Modifier</button></p>`).join('');}
- if(selectedDealership===DEALER&&(admin||profile.ops?.canManage===true))html='<div class="toolbar"><button type="button" id="montrealAddEmployee" class="primary">+ Ajouter un employé</button><button type="button" id="montrealTeamAccess">Accès opérationnels et notifications</button></div>'+html;
+ if(['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(admin||profile.ops?.canManage===true))html='<div class="toolbar"><button type="button" id="montrealAddEmployee" class="primary">+ Ajouter un employé</button><button type="button" id="montrealTeamAccess">Accès opérationnels et notifications</button></div>'+html;
  teamShell(html);if(selectedDealership===DEALER&&$('#openInvites'))$('#openInvites').textContent='Courriels et invitations';if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{if(selectedDealership===DEALER){openMontrealTeamAccess();return;}inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
  document.querySelectorAll('[data-employee]').forEach(b=>b.onclick=()=>openEmployee(b.dataset.employee));
  document.querySelectorAll('[data-employee-invite]').forEach(b=>b.onclick=async()=>{
@@ -367,12 +367,12 @@ function renderTeam(){
 const montrealModes={off:'Désactivée',app:'Application seulement',email:'Courriel seulement',both:'Application et courriel'};
 function montrealModeOptions(value){return Object.entries(montrealModes).map(([id,label])=>'<option value="'+id+'"'+(id===(value||'off')?' selected':'')+'>'+label+'</option>').join('');}
 async function openMontrealTeamAccess(){
- if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true))return;
+ if(!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||(!canManageAccess(profile)&&profile.ops?.canManage!==true))return;
  const dialog=$('#montrealAccessDialog'), content=$('#montrealAccessList');$('#montrealMailBox').hidden=true;content.textContent='Chargement…';dialog.showModal();
  try{
   let rows;
   if(demo)rows=[...team,{uid:'service-qa',name:'Employé Service fictif',email:'service@example.invalid',department:'service'}].map(u=>({...u,...localTeamPrefs[u.uid]}));
-  else{const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');if(error)throw error;rows=data;}
+  else{const {data,error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_team_preferences':'gc_montreal_team_preferences');if(error)throw error;rows=data;}
   if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:employees.filter(e=>e.accessRole!=='dg'||canManageAccess(profile)),invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
   content.innerHTML=rows?.length?rows.map(u=>`<form data-montreal-access="${esc(u.uid)}"><fieldset><legend>${esc(u.name||u.email||'Utilisateur')} · ${esc(DEPARTMENTS[u.department]||'Département à préciser')}</legend>
   <label class="montreal-access-choice"><input type="checkbox" name="canDelete" ${u.canDelete?'checked':''}><span>Autoriser la suppression de fiches</span></label>
@@ -383,7 +383,7 @@ async function openMontrealTeamAccess(){
    event.preventDefault();const btn=form.querySelector('button'),status=form.querySelector('[role=status]'),id=form.dataset.montrealAccess;
    const prefs={canDelete:form.elements.canDelete.checked,lateDelivery:form.elements.lateDelivery.value,inactivePreparation:form.elements.inactivePreparation.value};btn.disabled=true;status.textContent='';
    try{if(demo){localTeamPrefs[id]=prefs;if(id===user.uid){profile.ops=prefs;updateOperationalAlerts();}persistDemo();}
-   else{const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:id,p_can_delete:prefs.canDelete,p_late_delivery:prefs.lateDelivery,p_inactive_preparation:prefs.inactivePreparation});if(error)throw error;await refreshMontrealPrefs();}
+   else{const {error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_set_preferences':'gc_montreal_set_preferences',{p_uid:id,p_can_delete:prefs.canDelete,p_late_delivery:prefs.lateDelivery,p_inactive_preparation:prefs.inactivePreparation});if(error)throw error;await refreshMontrealPrefs();}
    status.textContent='Réglages enregistrés.';}catch(error){status.textContent=message(error);}finally{btn.disabled=false;}
   };
  }catch(error){content.textContent=message(error);}
@@ -393,13 +393,13 @@ function openEmployee(id){editingEmployee=employees.find(e=>e.id===id)||null;ope
 function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='dg'?'Directeur général : pilotage et KPI de tous les départements.':role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
  const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
- if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.id!==employeeId)return;
+ if(!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.id!==employeeId)return;
  if(!uid){
   note.textContent='Ces préférences seront conservées dans la fiche et appliquées automatiquement lors de la création de l’accès.';
   return;
  }
  try{
-  const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');
+  const {data,error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_team_preferences':'gc_montreal_team_preferences');
   if(error)throw error;
   if(editingEmployee?.id!==employeeId||editingUser?.uid!==uid)return;
   const prefs=(data||[]).find(row=>row.uid===uid);
@@ -448,7 +448,7 @@ function openTeam(uid){
  for(const k of ['name','poste','email','role','department'])f.elements[k].value=editingUser?.[k]||(k==='role'?'employe':'');
  f.elements.active.checked=editingUser?.active??true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||uid===user.uid;
  $('#roleField').hidden=!admin;$('#activeField').hidden=!admin;f.elements.email.readOnly=!!uid&&admin;
- const showMontrealOptions=selectedDealership===DEALER&&(admin||profile.ops?.canManage===true)&&!!(editingEmployee||(!uid&&!editingUser));
+ const showMontrealOptions=['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(admin||profile.ops?.canManage===true)&&!!(editingEmployee||(!uid&&!editingUser));
  $('#montrealEmployeeOptions').hidden=!showMontrealOptions;
  f.elements.canDelete.checked=!!editingEmployee?.canDelete;
  f.elements.lateDelivery.value=editingEmployee?.lateDelivery||'off';
@@ -486,16 +486,16 @@ $('#teamForm').onsubmit=async e=>{
   if((sendInvitation||editingUser)&&!Object.hasOwn(DEPARTMENTS,data.department))throw Error('Précisez le département avant de modifier un compte ou d’envoyer une invitation.');
   if(sendInvitation&&!validEmail(data.email))throw Error('Ajoutez une adresse courriel valide pour envoyer une invitation.');
   const montrealManager=selectedDealership===DEALER&&profile.ops?.canManage===true;
-  const montrealSettings=selectedDealership===DEALER&&(editingEmployee||(!editingUser&&montrealManager))&&(admin||montrealManager)&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
+  const montrealSettings=['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(editingEmployee||(!editingUser&&montrealManager))&&(admin||montrealManager)&&f.elements.lateDelivery&&!f.elements.lateDelivery.disabled?{canDelete:f.elements.canDelete.checked,lateDelivery:f.elements.lateDelivery.value,inactivePreparation:f.elements.inactivePreparation.value}:null;
   const montrealPrefsUid=editingEmployee?.uid||editingUser?.uid;
   if(montrealSettings&&editingEmployee&&!admin&&!demo){
-   const {error}=await sdk.client.rpc('gc_montreal_set_employee_preferences',{p_employee_id:editingEmployee.id,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
+   const {error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_set_employee_preferences':'gc_montreal_set_employee_preferences',{p_employee_id:editingEmployee.id,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
    if(error)throw error;
   }
   if(montrealSettings&&montrealPrefsUid&&access.active){
-   const {error}=await sdk.client.rpc('gc_montreal_set_preferences',{p_uid:montrealPrefsUid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
+   const {error}=await sdk.client.rpc(selectedDealership==='levis-subaru'?'ls_set_preferences':'gc_montreal_set_preferences',{p_uid:montrealPrefsUid,p_can_delete:montrealSettings.canDelete,p_late_delivery:montrealSettings.lateDelivery,p_inactive_preparation:montrealSettings.inactivePreparation});
    if(error)throw error;
-   if(montrealPrefsUid===user.uid){profile.ops={...profile.ops,canDelete:montrealSettings.canDelete};updateOperationalAlerts();}
+   if(montrealPrefsUid===user.uid){profile.ops={...profile.ops,canDelete:montrealSettings.canDelete,lateDelivery:montrealSettings.lateDelivery,inactivePreparation:montrealSettings.inactivePreparation};updateOperationalAlerts();}
   }
   const id=editingEmployee?.id||f.dataset.employeeId||('custom-'+newId()),employeeData={...data,...(admin?{accessRole:access.role}:{}),...((admin||!editingEmployee)?(montrealSettings||{}):{})};
   f.dataset.employeeId=id;
