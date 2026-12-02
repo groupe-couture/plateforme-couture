@@ -179,7 +179,7 @@ export function createSupabaseBridge(client,{dealershipId='levis-subaru',scoped=
   }
   async function inviteEmployee(employee){
     if(dealershipId!=='levis-subaru')throw Error('Les employés et les accès de cette concession restent à compléter.');
-    const result=await client.functions.invoke('invite-employee',{body:{employee,sitePath:typeof location!=='undefined' ? location.pathname : '/levis-subaru-test/'}});
+    const result=await client.functions.invoke('invite-employee',{body:{employee,sitePath:typeof location!=='undefined' ? location.pathname+location.search : '/levis-subaru-test/'}});
     if(result.error){
       try{
         const detail=await result.error.context?.json?.();
