@@ -79,6 +79,7 @@ function syncMontrealDailyNavigation(root,p,t){
  const note=root.querySelector('#optionalSectionNote');if(note&&['home','settings'].includes(t))note.hidden=true;
  if(heading&&!isMontrealMenuOwner(p))heading.hidden=true;
 }
+let accessAudit={key:'',rows:new Map(),loaded:false,error:false,pending:false,at:0,timer:null};
 let montrealPrefs={},montrealPrefRequest=0,localTeamPrefs={};let lastWorkspaceReleaseCheck=0;
 async function checkPublishedWorkspace(){if(Date.now()-lastWorkspaceReleaseCheck<15000)return false;lastWorkspaceReleaseCheck=Date.now();return checkWorkspaceRelease({currentVersion:APP_VERSION,href:location.href});}
 let metricUnsubs=[],metricYear='',departmentData={},objectiveView='vente';
@@ -330,7 +331,6 @@ function subscribeMetrics(){
  },fail));
 }
 function teamShell(content){$('#metrics').innerHTML='';$('#content').innerHTML=content;}
-let accessAudit={key:'',rows:new Map(),loaded:false,error:false,pending:false,at:0,timer:null};
 function clearEmployeeAccessAudit(){if(accessAudit.timer)clearTimeout(accessAudit.timer);accessAudit={key:'',rows:new Map(),loaded:false,error:false,pending:false,at:0,timer:null};}
 function refreshEmployeeAccessAudit(force=false){
  if(demo||!user||!canManageAccess(profile)||tab!=='team'||teamView!=='users')return;
