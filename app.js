@@ -33,15 +33,25 @@ import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.16';
 const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).get('demo')==='1';
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.18';
+const APP_VERSION='1.21.24';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
 const MONTREAL_MENU_OWNER='85f95fbc-0880-465e-8fa0-01228806aee7';
 const montrealOptionalTabs=new Set(['group','reports','general','serviceBoard','sales','operations','billing']);
+const levisOptionalTabs=new Set(['home','group','reports','general','serviceBoard','sales','settings','billing']);
 const isMontrealMenuOwner=p=>p?.uid===MONTREAL_MENU_OWNER;
-const canViewModule=(p,t)=>t==='tires'?p?.dealershipId==='montreal-mitsubishi'&&baseCanViewModule(p,'vo'):baseCanViewModule(p,t)&&!(p?.dealershipId==='montreal-mitsubishi'&&(t==='home'&&!['admin','dg'].includes(p.role)||t==='settings'&&!availableSubcategories(p,'settings').length||montrealOptionalTabs.has(t)&&!isMontrealMenuOwner(p)));
+const canViewModule=(p,t)=>t==='tires'?p?.dealershipId==='montreal-mitsubishi'&&baseCanViewModule(p,'vo'):baseCanViewModule(p,t)&&!(p?.dealershipId==='montreal-mitsubishi'&&(t==='home'&&!['admin','dg'].includes(p.role)||t==='settings'&&!availableSubcategories(p,'settings').length||montrealOptionalTabs.has(t)&&!isMontrealMenuOwner(p))||p?.dealershipId==='levis-subaru'&&levisOptionalTabs.has(t)&&!isMontrealMenuOwner(p));
 function syncMontrealDailyNavigation(root,p,t){
+ if(p?.dealershipId==='levis-subaru'){
+  const heading=root.querySelector('#optionalNavigationHeading');
+  const operations=root.querySelector('nav>[data-tab="operations"]');
+  if(operations&&heading){operations.removeAttribute('data-pilot-optional');operations.querySelector('small')?.remove();heading.before(operations);}
+  syncPilotNavigation(root,t);
+  const note=root.querySelector('#optionalSectionNote');if(note&&t==='operations')note.hidden=true;
+  if(heading&&!isMontrealMenuOwner(p))heading.hidden=true;
+  return;
+ }
  if(p?.dealershipId!=='montreal-mitsubishi'){syncPilotNavigation(root,t);return;}
  const heading=root.querySelector('#optionalNavigationHeading');
  const preparation=root.querySelector('nav>[data-tab="vo"]');
