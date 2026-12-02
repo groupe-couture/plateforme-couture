@@ -1,4 +1,4 @@
-import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.17.mjs';
+import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.24.mjs';
 import {DEALER,activeVehicle,canDeleteVehicle,operationalAlerts,renderOperationalAlerts} from './montreal-operations.1.21.16.mjs';
 import {archivePreparation,restorePreparation,archivedPreparations,preparationArchiveError} from './preparation-archive.mjs?v=1.21.14';
 import {preserveSelectValue,enableManualDeliveryAssignments,mountDepartmentDirectory} from './preserve-select-value.mjs?v=1.21.14';
@@ -326,17 +326,25 @@ function renderTeam(){
  if(inviteDraft&&canManageAccess(profile)){renderInvitations();return;}
  const admin=canManageAccess(profile);let html=admin?'<div class="toolbar"><button id="accessReadiness" type="button">Préparation des accès</button><button id="openInvites" class="primary">Invitations en lot</button><span class="muted">Ajouter les courriels, choisir les profils, puis envoyer les invitations.</span></div>':'';
  for(const {key:k,label,rows}of employeeDepartmentGroups(employees)){
-  html+=`<h3>${label}</h3><div class="table-wrap"><table><thead><tr><th>Nom</th><th>Poste</th><th>Courriel</th><th>Accès</th><th></th></tr></thead><tbody>${rows.map(e=>{const account=team.find(u=>u.uid===e.uid);const canInvite=admin&&!demo&&location.pathname==='/levis-subaru/'&&validEmail(e.email)&&Object.hasOwn(DEPARTMENTS,e.department)&&account?.invitationStatus!=='active';return `<tr><td><strong>${esc(e.name)}</strong></td><td>${esc(e.poste)}</td><td>${esc(e.email||'À compléter')}</td><td>${e.uid?(account?.active===false?'Inactif':account?.invitationStatus==='active'?'Connecté':e.invitationStatus==='sent'?'Invitation envoyée':'Compte créé'):'À créer'}${admin?'<small>'+esc(ROLES[account?.role||e.accessRole]||'Employé')+'</small>':''}</td><td><button data-employee="${esc(e.id)}">Modifier</button>${canInvite?` <button type="button" data-employee-invite="${esc(e.id)}">Envoyer invitation</button>`:""}</td></tr>`;}).join('')||'<tr><td colspan="5">Aucun employé renseigné.</td></tr>'}</tbody></table></div>`;
+  html+=`<h3>${label}</h3><div class="table-wrap"><table><thead><tr><th>Nom</th><th>Poste</th><th>Courriel</th><th>Accès</th><th></th></tr></thead><tbody>${rows.map(e=>{const account=team.find(u=>u.uid===e.uid);const canInvite=admin&&!demo&&(selectedDealership===DEALER?(!e.uid||account?.invitationStatus==='pending'):location.pathname==='/levis-subaru/')&&validEmail(e.email)&&Object.hasOwn(DEPARTMENTS,e.department)&&account?.invitationStatus!=='active';return `<tr><td><strong>${esc(e.name)}</strong></td><td>${esc(e.poste)}</td><td>${esc(e.email||'À compléter')}</td><td>${e.uid?(account?.active===false?'Inactif':account?.invitationStatus==='active'?'Connecté':e.invitationStatus==='sent'?'Invitation envoyée':'Compte créé'):'À créer'}${admin?'<small>'+esc((account?.role||e.accessRole)==='dg'?'Directeur général':ROLES[account?.role||e.accessRole]||'Employé')+'</small>':''}</td><td><button data-employee="${esc(e.id)}">Modifier</button>${canInvite?` <button type="button" data-employee-invite="${esc(e.id)}">Envoyer invitation</button>`:""}</td></tr>`;}).join('')||'<tr><td colspan="5">Aucun employé renseigné.</td></tr>'}</tbody></table></div>`;
  }
  if(admin){const linked=new Set(employees.map(e=>e.uid));html+='<h3>Autres comptes existants</h3>'+team.filter(u=>!linked.has(u.uid)).map(u=>`<p>${esc(u.name)} · ${esc(u.poste||'Poste à préciser')} <button data-user="${esc(u.uid)}">Modifier</button></p>`).join('');}
  if(selectedDealership===DEALER&&(admin||profile.ops?.canManage===true))html='<div class="toolbar"><button type="button" id="montrealAddEmployee" class="primary">+ Ajouter un employé</button><button type="button" id="montrealTeamAccess">Accès opérationnels et notifications</button></div>'+html;
- teamShell(html);if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
+ teamShell(html);if(selectedDealership===DEALER&&$('#openInvites'))$('#openInvites').textContent='Courriels et invitations';if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{if(selectedDealership===DEALER){openMontrealTeamAccess();return;}inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
  document.querySelectorAll('[data-employee]').forEach(b=>b.onclick=()=>openEmployee(b.dataset.employee));
  document.querySelectorAll('[data-employee-invite]').forEach(b=>b.onclick=async()=>{
    const employee=employees.find(e=>e.id===b.dataset.employeeInvite);
    if(!employee||!validEmail(employee.email)||!Object.hasOwn(DEPARTMENTS,employee.department)||!canManageAccess(profile))return;
    b.disabled=true;
    try{
+     if(selectedDealership===DEALER){
+       const role=employee.accessRole==='dg'?'Directeur général':'Employé';
+       if(!window.confirm('Envoyer l’invitation à '+employee.name+' ('+employee.email+') avec le profil '+role+' ?'))return;
+       const {data,error}=await sdk.client.functions.invoke('montreal-mail',{body:{kind:'invitation',employeeId:employee.id}});
+       if(error){let status;try{status=(await error.context?.json())?.status;}catch{}throw Error(status==='transport_unavailable'?'Le service SMTP de Montréal n’est pas configuré. Aucun envoi effectué.':'Envoi non confirmé. Vérifiez la réception avant de réessayer.');}
+       if(data?.status==='accepted'){toast('Invitation acceptée par le service d’envoi : '+employee.email);return;}
+       throw Error(data?.status==='failed'?'Envoi refusé. Vérifiez la configuration et le compte avant de réessayer.':'Envoi non confirmé ou déjà traité. Vérifiez la réception avant de réessayer.');
+     }
      const role=employee.accessRole||'employe';
      const result=await sdk.inviteEmployee({...employee,role});
      if(result?.invitationStatus!=='sent')throw Error('Envoi non confirmé par le serveur.');
@@ -355,7 +363,7 @@ async function openMontrealTeamAccess(){
   let rows;
   if(demo)rows=[...team,{uid:'service-qa',name:'Employé Service fictif',email:'service@example.invalid',department:'service'}].map(u=>({...u,...localTeamPrefs[u.uid]}));
   else{const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');if(error)throw error;rows=data;}
-  if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:[...employees],invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
+  if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:employees.filter(e=>e.accessRole!=='dg'||canManageAccess(profile)),invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
   content.innerHTML=rows?.length?rows.map(u=>`<form data-montreal-access="${esc(u.uid)}"><fieldset><legend>${esc(u.name||u.email||'Utilisateur')} · ${esc(DEPARTMENTS[u.department]||'Département à préciser')}</legend>
   <label class="montreal-access-choice"><input type="checkbox" name="canDelete" ${u.canDelete?'checked':''}><span>Autoriser la suppression de fiches</span></label>
   <label class="montreal-access-mode"><span>Alerte : livraison en retard</span><select name="lateDelivery">${montrealModeOptions(u.lateDelivery)}</select></label>
@@ -372,7 +380,7 @@ async function openMontrealTeamAccess(){
 }
 $('#closeMontrealAccess').onclick=()=>$('#montrealAccessDialog').close();
 function openEmployee(id){editingEmployee=employees.find(e=>e.id===id)||null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
-function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
+function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='dg'?'Directeur général : pilotage et KPI de tous les départements.':role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
  const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
  if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.id!==employeeId)return;
@@ -425,7 +433,7 @@ async function removeMontrealEmployee(){
 function openTeam(uid){
  const admin=canManageAccess(profile);if(!admin&&!editingEmployee&&uid)return;
  editingUser=uid?team.find(u=>u.uid===uid)||null:null;
- const f=$('#teamForm');f.reset();$('#teamError').textContent='';$('#teamTitle').textContent=uid?'Modifier un utilisateur':'Ajouter un employé';
+ const f=$('#teamForm');f.reset();const dgOption=f.elements.role.querySelector('option[value="dg"]');if(selectedDealership===DEALER&&!dgOption)f.elements.role.add(new Option('Directeur général','dg'));if(selectedDealership!==DEALER&&dgOption)dgOption.remove();$('#teamError').textContent='';$('#teamTitle').textContent=uid?'Modifier un utilisateur':'Ajouter un employé';
  f.elements.department.innerHTML='<option value="">À préciser</option>'+Object.entries(DEPARTMENTS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
  for(const k of ['name','poste','email','role','department'])f.elements[k].value=editingUser?.[k]||(k==='role'?'employe':'');
  f.elements.active.checked=editingUser?.active??true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||uid===user.uid;
@@ -462,6 +470,7 @@ $('#teamForm').onsubmit=async e=>{
   const data={name:f.elements.name.value.trim(),poste:f.elements.poste.value.trim(),email:f.elements.email.value.trim().toLowerCase(),department:f.elements.department.value};
   if(!data.name||!data.poste)throw Error('Le nom et le poste sont obligatoires.');if(data.email&&!validEmail(data.email))throw Error('Courriel invalide.');
   const access={role:admin?f.elements.role.value:'employe',active:f.elements.active.checked};
+  if(admin&&selectedDealership===DEALER&&access.role==='dg'&&data.department!=='direction')throw Error('Le profil DG est réservé au département Direction.');
   if(admin&&access.role==='directeur'&&!['vente','service','piece','esthetique'].includes(data.department))throw Error('Choisissez le département KPI du directeur.');
   if(editingUser?.uid===user.uid){access.role='admin';access.active=true;}
   if((sendInvitation||editingUser)&&!Object.hasOwn(DEPARTMENTS,data.department))throw Error('Précisez le département avant de modifier un compte ou d’envoyer une invitation.');
