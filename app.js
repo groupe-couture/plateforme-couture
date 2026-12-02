@@ -29,12 +29,12 @@ import {SECTIONS,departmentSummary} from './objectives.mjs?v=1.21.14';
 import {DEPARTMENTS} from './departments.mjs?v=1.21.14';
 import {STEPS,objectiveSummary,stepsFor,STATES,today,dayKey,dateObj,age,complete,progress,counts,preparationQueue,defaultSteps,validate,esc} from './domain.mjs?v=1.21.14';
 import {supabaseConfig} from './supabase-config.js?v=1.21.14';
-import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.16';
+import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.26';
 const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).get('demo')==='1';
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.25';
+const APP_VERSION='1.21.26';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
@@ -366,10 +366,15 @@ function renderTeam(){
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{editingEmployee=null;openTeam(b.dataset.user);});
 }
 const montrealModes={off:'Désactivée',app:'Application seulement',email:'Courriel seulement',both:'Application et courriel'};
-function montrealModeOptions(value){return Object.entries(montrealModes).map(([id,label])=>'<option value="'+id+'"'+(id===(value||'off')?' selected':'')+'>'+label+'</option>').join('');}
+function montrealModeOptions(value){
+  return Object.entries(montrealModes).map(([id,label])=>{
+   const disabled=selectedDealership==='levis-subaru'&&['email','both'].includes(id);
+   return '<option value="'+id+'"'+(id===(value||'off')?' selected':'')+(disabled?' disabled':'')+'>'+label+(disabled?' · configuration requise':'')+'</option>';
+  }).join('');
+ }
 async function openMontrealTeamAccess(){
  if(!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||(!canManageAccess(profile)&&profile.ops?.canManage!==true))return;
- const dialog=$('#montrealAccessDialog'), content=$('#montrealAccessList');$('#montrealMailBox').hidden=true;content.textContent='Chargement…';dialog.showModal();
+ const dialog=$('#montrealAccessDialog'), content=$('#montrealAccessList');$('#montrealMailBox').hidden=true;const note=$('#levisMailSetupNote');if(note)note.hidden=selectedDealership!=='levis-subaru';content.textContent='Chargement…';dialog.showModal();
  try{
   let rows;
   if(demo)rows=[...team,{uid:'service-qa',name:'Employé Service fictif',email:'service@example.invalid',department:'service'}].map(u=>({...u,...localTeamPrefs[u.uid]}));
@@ -409,7 +414,7 @@ async function loadMontrealEmployeeOptions(uid,employeeId){
   f.elements.lateDelivery.value=prefs.lateDelivery||'off';
   f.elements.inactivePreparation.value=prefs.inactivePreparation||'off';
   for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=false;
-  note.textContent='Réglages chargés pour ce compte actif. Les courriels restent soumis à la configuration SMTP de Montréal.';
+  note.textContent=selectedDealership==='levis-subaru'?'Réglages chargés. Les alertes par courriel seront activées après la configuration de la clé API SMTP2GO.':'Réglages chargés pour ce compte actif.';
  }catch(error){
   note.textContent=message(error);
  }
