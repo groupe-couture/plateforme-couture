@@ -1,4 +1,4 @@
-import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.17.mjs';
+import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.24.mjs';
 import {DEALER,activeVehicle,canDeleteVehicle,operationalAlerts,renderOperationalAlerts} from './montreal-operations.1.21.16.mjs';
 import {archivePreparation,restorePreparation,archivedPreparations,preparationArchiveError} from './preparation-archive.mjs?v=1.21.14';
 import {preserveSelectValue,enableManualDeliveryAssignments,mountDepartmentDirectory} from './preserve-select-value.mjs?v=1.21.14';
@@ -320,7 +320,7 @@ function renderTeam(){
  }
  if(admin){const linked=new Set(employees.map(e=>e.uid));html+='<h3>Autres comptes existants</h3>'+team.filter(u=>!linked.has(u.uid)).map(u=>`<p>${esc(u.name)} · ${esc(u.poste||'Poste à préciser')} <button data-user="${esc(u.uid)}">Modifier</button></p>`).join('');}
  if(selectedDealership===DEALER&&(admin||profile.ops?.canManage===true))html='<div class="toolbar"><button type="button" id="montrealAddEmployee" class="primary">+ Ajouter un employé</button><button type="button" id="montrealTeamAccess">Accès opérationnels et notifications</button></div>'+html;
- teamShell(html);if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{if(selectedDealership===DEALER){openMontrealTeamAccess();return;}inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
+ teamShell(html);if(selectedDealership===DEALER&&$('#openInvites'))$('#openInvites').textContent='Courriels et invitations';if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{if(selectedDealership===DEALER){openMontrealTeamAccess();return;}inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
  document.querySelectorAll('[data-employee]').forEach(b=>b.onclick=()=>openEmployee(b.dataset.employee));
  document.querySelectorAll('[data-employee-invite]').forEach(b=>b.onclick=async()=>{
    const employee=employees.find(e=>e.id===b.dataset.employeeInvite);
@@ -353,7 +353,7 @@ async function openMontrealTeamAccess(){
   let rows;
   if(demo)rows=[...team,{uid:'service-qa',name:'Employé Service fictif',email:'service@example.invalid',department:'service'}].map(u=>({...u,...localTeamPrefs[u.uid]}));
   else{const {data,error}=await sdk.client.rpc('gc_montreal_team_preferences');if(error)throw error;rows=data;}
-  if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:[...employees],invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
+  if(selectedDealership===DEALER)mountMontrealMail({area:$('#montrealMailBox'),users:rows||[],employees:employees.filter(e=>e.accessRole!=='dg'||canManageAccess(profile)),invoke:(...args)=>sdk.client.functions.invoke(...args),demo});
   content.innerHTML=rows?.length?rows.map(u=>`<form data-montreal-access="${esc(u.uid)}"><fieldset><legend>${esc(u.name||u.email||'Utilisateur')} · ${esc(DEPARTMENTS[u.department]||'Département à préciser')}</legend>
   <label class="montreal-access-choice"><input type="checkbox" name="canDelete" ${u.canDelete?'checked':''}><span>Autoriser la suppression de fiches</span></label>
   <label class="montreal-access-mode"><span>Alerte : livraison en retard</span><select name="lateDelivery">${montrealModeOptions(u.lateDelivery)}</select></label>
