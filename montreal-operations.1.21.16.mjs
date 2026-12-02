@@ -3,7 +3,7 @@ import {complete,esc,STEPS} from './domain.mjs?v=1.21.14';
 const preparationDateFormatter=new Intl.DateTimeFormat('fr-CA',{dateStyle:'short',timeZone:'America/Toronto'});
 export const DEALER='montreal-mitsubishi';
 export const activeVehicle=v=>!v?.deletedAt;
-export const canDeleteVehicle=(p,v)=>p?.active===true&&p.dealershipId===DEALER&&p.ops?.canDelete===true&&!!v&&activeVehicle(v)&&!v.saleId&&v.delivery?.status!=='Livré'&&!v.delivery?.actualDate;
+export const canDeleteVehicle=(p,v)=>p?.active===true&&[DEALER,'levis-subaru'].includes(p.dealershipId)&&p.ops?.canDelete===true&&!!v&&activeVehicle(v)&&!v.saleId&&v.delivery?.status!=='Livré'&&!v.delivery?.actualDate;
 export function deletionPlan({vehicle,profile,actor,reason,now=new Date().toISOString()}){
  if(!canDeleteVehicle(profile,vehicle))throw Error('Suppression non permise pour ce dossier. Une vente liée ou livrée doit conserver son historique.');
  const why=String(reason||'').trim();
@@ -19,7 +19,7 @@ export function preparationActivity(old,next,now){
  return !old||!previous||prepShape(old)!==prepShape(next)?now:previous;
 }
 export function operationalAlerts(records,profile,now=Date.now()){
- if(profile?.active!==true||profile.dealershipId!==DEALER)return [];
+ if(profile?.active!==true||![DEALER,'levis-subaru'].includes(profile.dealershipId))return [];
  const prefs=profile.ops||{};
  const showDelivery=prefs.lateDelivery==='app'||prefs.lateDelivery==='both';
  const showPreparation=prefs.inactivePreparation==='app'||prefs.inactivePreparation==='both';
