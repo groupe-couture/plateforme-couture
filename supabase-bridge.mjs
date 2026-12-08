@@ -50,7 +50,14 @@ export function createSupabaseBridge(client,{dealershipId='levis-subaru',scoped=
   });
   async function list(src) {
     if(src.collection==='users'){
-      if(scoped){const p=await ownProfile();return p?[{id:p.uid,data:p}]:[];}
+      if(scoped){
+        const p=await ownProfile();
+        if(!p)return [];
+        if(dealershipId!=='levis-subaru'||p.role!=='admin')return [{id:p.uid,data:p}];
+        // The existing ls_members SELECT policy restricts the full list to Lévis administrators.
+        const rows=unwrap(await client.from('ls_members').select('user_id,email,role,department,active,name,poste'));
+        return (rows||[]).map(r=>({id:r.user_id,data:r.user_id===p.uid?{...mapMember(r),...p}:mapMember(r)}));
+      }
       const rows=unwrap(await client.from('ls_members').select('*'));
       return (rows||[]).map(r=>({id:r.user_id,data:mapMember(r)}));
     }
