@@ -35,7 +35,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.27';
+const APP_VERSION='1.21.29';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
@@ -417,7 +417,7 @@ async function openMontrealTeamAccess(){
  }catch(error){content.textContent=message(error);}
 }
 $('#closeMontrealAccess').onclick=()=>$('#montrealAccessDialog').close();
-function openEmployee(id){editingEmployee=employees.find(e=>e.id===id)||null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
+function openEmployee(id){const row=employees.find(e=>e.id===id)||null;const account=row?team.find(u=>u.uid===row.uid||(row.email&&u.email?.trim().toLowerCase()===row.email.trim().toLowerCase())):null;editingEmployee=row?(account?{...row,uid:account.uid}:row):null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
 function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='dg'?'Directeur général : pilotage et KPI de tous les départements.':role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
  const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
@@ -442,28 +442,30 @@ async function loadMontrealEmployeeOptions(uid,employeeId){
  }
 }
 async function removeMontrealEmployee(){
- if(selectedDealership!==DEALER||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee)return;
+ const levis=selectedDealership==='levis-subaru';
+ if(!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)||(!canManageAccess(profile)&&profile.ops?.canManage!==true)||!editingEmployee)return;
  const employee=editingEmployee;
- if(employee.uid===user.uid)return;
- const linked=team.find(account=>account.uid===employee.uid);
- const prompt='Supprimer la fiche de '+employee.name+' de l’annuaire Montréal Mitsubishi ?'+(linked?' Son accès à Montréal sera également désactivé. Le compte d’authentification Groupe ne sera pas effacé.':'');
+ const linked=team.find(account=>account.uid===employee.uid||(employee.email&&account.email?.trim().toLowerCase()===employee.email.trim().toLowerCase()));
+ if(employee.uid===user.uid||linked?.uid===user.uid)return;
+ const concession=levis?'Lévis Subaru':'Montréal Mitsubishi';
+ const prompt='Supprimer la fiche de '+employee.name+' de l’annuaire '+concession+' ?'+(linked?' Son accès à cette concession sera également désactivé. Son compte d’authentification Groupe ne sera pas effacé.':'');
  if(!window.confirm(prompt))return;
  const button=$('#teamDelete');button.disabled=true;$('#teamError').textContent='';
  try{
   if(demo){
    employees=employees.filter(row=>row.id!==employee.id);
-   if(employee.uid)team=team.map(row=>row.uid===employee.uid?{...row,active:false}:row);
-   delete localTeamPrefs[employee.uid];
+   if(linked)team=team.map(row=>row.uid===linked.uid?{...row,active:false}:row);
+   if(linked)delete localTeamPrefs[linked.uid];
    persistDemo();
   }else{
-   const {data,error}=await sdk.client.rpc('gc_montreal_remove_employee',{p_employee_id:employee.id});
+   const {data,error}=await sdk.client.rpc(levis?'ls_remove_employee':'gc_montreal_remove_employee',{p_employee_id:employee.id});
    if(error)throw error;
-   employees=employees.filter(row=>row.id!==employee.id);
-   if(employee.uid)team=team.map(row=>row.uid===employee.uid?{...row,active:false}:row);
    if(data?.removed!==true)throw Error('La suppression n’a pas été confirmée par le serveur.');
+   employees=employees.filter(row=>row.id!==employee.id);
+   if(linked)team=team.map(row=>row.uid===linked.uid?{...row,active:false}:row);
   }
   editingEmployee=null;editingUser=null;$('#teamDialog').close();
-  toast(linked?'Employé supprimé et accès Montréal désactivé.':'Employé supprimé de l’annuaire.');
+  toast(linked?'Employé supprimé et accès '+concession+' désactivé.':'Employé supprimé de l’annuaire.');
   render();
  }catch(error){$('#teamError').textContent=message(error);}
  finally{button.disabled=false;}
@@ -474,7 +476,7 @@ function openTeam(uid){
  const f=$('#teamForm');f.reset();const dgOption=f.elements.role.querySelector('option[value="dg"]');if(selectedDealership===DEALER&&!dgOption)f.elements.role.add(new Option('Directeur général','dg'));if(selectedDealership!==DEALER&&dgOption)dgOption.remove();$('#teamError').textContent='';$('#teamTitle').textContent=uid?'Modifier un utilisateur':'Ajouter un employé';
  f.elements.department.innerHTML='<option value="">À préciser</option>'+Object.entries(DEPARTMENTS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
  for(const k of ['name','poste','email','role','department'])f.elements[k].value=editingUser?.[k]||(k==='role'?'employe':'');
- f.elements.active.checked=editingUser?.active??true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||uid===user.uid;
+ f.elements.active.checked=editingUser?.active===true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||!editingUser||uid===user.uid;$('#activeAccountNote').textContent=editingUser?'État du compte réel associé à cette adresse courriel.':editingEmployee?'Aucun compte utilisateur associé. Créez d’abord son accès avec « Enregistrer et envoyer l’invitation ».':'Le compte sera créé lors de l’envoi de l’invitation.';
  $('#roleField').hidden=!admin;$('#activeField').hidden=!admin;f.elements.email.readOnly=!!uid&&admin;
  const showMontrealOptions=['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(admin||profile.ops?.canManage===true)&&!!(editingEmployee||(!uid&&!editingUser));
  $('#montrealEmployeeOptions').hidden=!showMontrealOptions;
@@ -484,7 +486,7 @@ function openTeam(uid){
  for(const key of ['canDelete','lateDelivery','inactivePreparation'])f.elements[key].disabled=!showMontrealOptions||!!uid;
  $('#montrealEmployeeOptionsNote').textContent=showMontrealOptions?(uid?'Chargement des réglages de cet utilisateur…':'Préférences configurables dès maintenant; elles seront appliquées à la création de son accès.'):'';
  if(showMontrealOptions&&uid&&editingUser?.active!==false)void loadMontrealEmployeeOptions(uid,editingEmployee.id);
- $('#teamDelete').hidden=(!admin&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.uid===user.uid||selectedDealership!==DEALER;
+ $('#teamDelete').hidden=(!admin&&profile.ops?.canManage!==true)||!editingEmployee||editingEmployee.uid===user.uid||!['montreal-mitsubishi','levis-subaru'].includes(selectedDealership);
  f.elements.role.onchange=f.elements.department.onchange=updateAccessExplanation;updateAccessExplanation();
  f.dataset.employeeId='';
  $('#teamSaveAndInvite').hidden=!admin||demo||!isOfficialLevisWorkspace()||uid===user.uid;
