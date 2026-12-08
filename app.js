@@ -30,7 +30,7 @@ import {SECTIONS,departmentSummary} from './objectives.mjs?v=1.21.14';
 import {DEPARTMENTS} from './departments.mjs?v=1.21.14';
 import {STEPS,objectiveSummary,stepsFor,STATES,today,dayKey,dateObj,age,complete,progress,counts,preparationQueue,defaultSteps,validate,esc} from './domain.mjs?v=1.21.14';
 import {supabaseConfig} from './supabase-config.js?v=1.21.14';
-import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.26';
+import {createSupabaseBridge} from './supabase-bridge.mjs?v=1.21.29';
 const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).get('demo')==='1';
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
