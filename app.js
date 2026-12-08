@@ -1,4 +1,4 @@
-import {mountLevisOrganization} from './levis-organization.mjs?v=1.21.33';
+import {mountLevisOrganization} from './levis-organization.mjs?v=1.21.34';
 import {accessState,formatAccessDate,demoAccessState} from './employee-access-status.1.21.28.mjs';
 import {mountMontrealMail,mountMontrealInvite} from './montreal-mail-ui.1.21.24.mjs';
 import {DEALER,activeVehicle,canDeleteVehicle,operationalAlerts,renderOperationalAlerts} from './montreal-operations.1.21.16.mjs?v=1.21.25';
@@ -36,7 +36,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.33';
+const APP_VERSION='1.21.34';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
