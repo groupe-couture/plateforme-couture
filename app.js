@@ -35,7 +35,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.30';
+const APP_VERSION='1.21.31';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
@@ -369,14 +369,10 @@ function renderTeam(){
  if(admin){const linked=new Set(employees.map(e=>e.uid));html+='<h3>Autres comptes existants</h3>'+team.filter(u=>!linked.has(u.uid)).map(u=>`<p>${esc(u.name)} · ${esc(u.poste||'Poste à préciser')} <button data-user="${esc(u.uid)}">Modifier</button></p>`).join('');}
  if(['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(admin||profile.ops?.canManage===true))html='<div class="toolbar"><button type="button" id="montrealAddEmployee" class="primary">+ Ajouter un employé</button><button type="button" id="montrealTeamAccess">Accès opérationnels et notifications</button></div>'+html;
  teamShell(html);if(admin&&$('#refreshAccessStatus'))$('#refreshAccessStatus').onclick=()=>refreshEmployeeAccessAudit(true);if(selectedDealership===DEALER&&$('#openInvites'))$('#openInvites').textContent='Courriels et invitations';if($('#montrealAddEmployee'))$('#montrealAddEmployee').onclick=()=>{editingEmployee=null;openTeam();};if($('#montrealTeamAccess'))$('#montrealTeamAccess').onclick=openMontrealTeamAccess;if(admin)$('#accessReadiness').onclick=()=>{accessReadinessOpen=true;inviteDraft=null;render();};if(admin)$('#openInvites').onclick=()=>{if(selectedDealership===DEALER){openMontrealTeamAccess();return;}inviteDraft=employees.map(e=>{const a=team.find(u=>u.uid===e.uid);return {...e,email:a?.email||e.email||'',role:a?.role||e.accessRole||'employe',department:a?.department||e.department,selected:!e.uid&&validEmail(e.email)};});render();};
- $('#content').onclick=event=>{
-  const target=event.target;
-  const button=target?.closest?.('button[data-employee]');
-  if(!button)return;
-  event.preventDefault();
+ document.querySelectorAll('[data-employee]').forEach(button=>button.onclick=()=>{
   try{openEmployee(button.dataset.employee);}
-  catch(error){console.error('Ouverture de la fiche employé impossible',error);const detail=error?.message||'Erreur inconnue';toast('Impossible d’ouvrir la fiche : '+detail);}
- };
+  catch(error){console.error('Ouverture de la fiche employé impossible',error);toast('Impossible d’ouvrir la fiche. Réessayez après avoir actualisé la page.');}
+ });
  document.querySelectorAll('[data-employee-invite]').forEach(b=>b.onclick=async()=>{
    const employee=employees.find(e=>e.id===b.dataset.employeeInvite);
    if(!employee||!validEmail(employee.email)||!Object.hasOwn(DEPARTMENTS,employee.department)||!canManageAccess(profile))return;
@@ -424,7 +420,7 @@ async function openMontrealTeamAccess(){
  }catch(error){content.textContent=message(error);}
 }
 $('#closeMontrealAccess').onclick=()=>$('#montrealAccessDialog').close();
-function openEmployee(id){const row=employees.find(e=>e.id===id)||null;const account=row?team.find(u=>u.uid===row.uid||(row.email&&u.email?.trim().toLowerCase()===row.email.trim().toLowerCase())):null;editingEmployee=row?(account?{...row,uid:account.uid}:row):null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
+function openEmployee(id){const row=employees.find(e=>e.id===id)||null;if(!row)throw Error('Employé introuvable');const account=team.find(u=>u.uid&&(u.uid===row.uid||(!row.uid&&row.email&&u.email?.trim().toLowerCase()===row.email.trim().toLowerCase())));editingEmployee=row?(account?{...row,uid:account.uid}:row):null;openTeam(editingEmployee?.uid);const f=$('#teamForm');if(editingEmployee){if(editingEmployee.department&&!Object.hasOwn(DEPARTMENTS,editingEmployee.department))f.elements.department.insertAdjacentHTML('afterbegin','<option value="'+esc(editingEmployee.department)+'">À préciser : '+esc(editingEmployee.department)+'</option>');for(const k of ['name','poste','email','department'])f.elements[k].value=editingEmployee[k]||'';if(!editingUser)f.elements.role.value=editingEmployee.accessRole||'employe';$('#teamTitle').textContent='Modifier un employé';updateAccessExplanation();}}
 function updateAccessExplanation(){const f=$('#teamForm'),role=f.elements.role.value,dep=f.elements.department.value;$('#accessExplanation').textContent=role==='dg'?'Directeur général : pilotage et KPI de tous les départements.':role==='admin'?'Administrateur : tous les objectifs, toutes les sections et gestion des accès.':role==='directeur'?'Directeur : KPI de '+(DEPARTMENTS[dep]||'son département')+' et accès commun aux autres sections.':'Employé : consultation et modification des sections communes. Aucun accès aux KPI.';}
 async function loadMontrealEmployeeOptions(uid,employeeId){
  const f=$('#teamForm'),note=$('#montrealEmployeeOptionsNote');
@@ -483,7 +479,7 @@ function openTeam(uid){
  const f=$('#teamForm');f.reset();const dgOption=f.elements.role.querySelector('option[value="dg"]');if(selectedDealership===DEALER&&!dgOption)f.elements.role.add(new Option('Directeur général','dg'));if(selectedDealership!==DEALER&&dgOption)dgOption.remove();$('#teamError').textContent='';$('#teamTitle').textContent=uid?'Modifier un utilisateur':'Ajouter un employé';
  f.elements.department.innerHTML='<option value="">À préciser</option>'+Object.entries(DEPARTMENTS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
  for(const k of ['name','poste','email','role','department'])f.elements[k].value=editingUser?.[k]||(k==='role'?'employe':'');
- f.elements.active.checked=editingUser?.active===true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||!editingUser||uid===user.uid;$('#activeAccountNote').textContent=editingUser?'État du compte réel associé à cette adresse courriel.':editingEmployee?'Aucun compte utilisateur associé. Créez d’abord son accès avec « Enregistrer et envoyer l’invitation ».':'Le compte sera créé lors de l’envoi de l’invitation.';
+ f.elements.active.checked=editingUser?.active===true;f.elements.role.disabled=!admin||uid===user.uid;f.elements.active.disabled=!admin||!editingUser||uid===user.uid;const activeNote=$('#activeAccountNote');if(activeNote)activeNote.textContent=editingUser?'État du compte réel associé à cette adresse courriel.':editingEmployee?'Aucun compte utilisateur associé. Créez d’abord son accès avec « Enregistrer et envoyer l’invitation ».':'Le compte sera créé lors de l’envoi de l’invitation.';
  $('#roleField').hidden=!admin;$('#activeField').hidden=!admin;f.elements.email.readOnly=!!uid&&admin;
  const showMontrealOptions=['montreal-mitsubishi','levis-subaru'].includes(selectedDealership)&&(admin||profile.ops?.canManage===true)&&!!(editingEmployee||(!uid&&!editingUser));
  $('#montrealEmployeeOptions').hidden=!showMontrealOptions;
