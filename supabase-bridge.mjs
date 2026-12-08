@@ -97,6 +97,7 @@ export function createSupabaseBridge(client,{dealershipId='levis-subaru',scoped=
       const result=await client.from('ls_members').update(patch).eq('user_id',source.id).select('user_id');
       errorIf(result);
       if(!result.data?.length)throw Error('Mise à jour du compte refusée');
+      requestRefresh('users');
       return;
     }
     let payload=structuredClone(data);
