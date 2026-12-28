@@ -36,7 +36,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.35';
+const APP_VERSION='1.21.36';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
@@ -332,6 +332,18 @@ function subscribeMetrics(){
  },fail));
 }
 function teamShell(content){$('#metrics').innerHTML='';$('#content').innerHTML=content;}
+function confirmMontrealInvitation(employee,resend){
+ const dialog=document.createElement('dialog');
+ dialog.setAttribute('aria-labelledby','inviteTitle');
+ dialog.innerHTML='<form method="dialog"><h2 id="inviteTitle"></h2><p></p><div class="dialog-actions"><button type="submit" value="cancel" autofocus>Annuler</button><button type="submit" class="primary" value="send">Confirmer l’envoi</button></div></form>';
+ dialog.querySelector('h2').textContent=resend?'Renvoyer le lien d’activation':'Envoyer une invitation';
+ dialog.querySelector('p').textContent=employee.name+' ('+employee.email+')'+(resend?' · Le nouveau lien remplacera le précédent.':' · '+(employee.accessRole==='dg'?'Directeur général':'Employé'));
+ document.body.append(dialog);
+ return new Promise(resolve=>{
+  dialog.addEventListener('close',()=>{dialog.remove();resolve(dialog.returnValue==='send');},{once:true});
+  dialog.showModal();
+ });
+}
 const invitationFeedback=new Map();
 function reportInvitation(employeeId,status){
  const item={status,text:status==='sending'?'Envoi en cours…':invitationResult(status)+' · '+formatAccessDate(new Date())};
@@ -392,9 +404,12 @@ function renderTeam(){
      if(selectedDealership===DEALER){
        const resend=b.dataset.resend==='true';
        if(invitationFeedback.get(employee.id)?.status==='sending')return;
-       const action=resend?'Renvoyer le lien d’activation à ':'Envoyer une invitation à ';
-       if(!window.confirm(action+employee.name+' ('+employee.email+') ?'+(resend?' Le nouveau lien remplacera le précédent.':'')))return;
        const generation=authGeneration;
+       if(!await confirmMontrealInvitation(employee,resend)||generation!==authGeneration)return;
+       const current=employees.find(row=>row.id===employee.id);
+       if(!current||current.email!==employee.email||current.uid!==employee.uid||current.accessRole!==employee.accessRole){
+        toast('Fiche modifiée. Vérifiez le destinataire avant de réessayer.');return;
+       }
        reportInvitation(employee.id,'sending');
        const result=await inviteMontreal((...args)=>sdk.client.functions.invoke(...args),employee.id,resend);
        if(generation===authGeneration)reportInvitation(employee.id,result);
