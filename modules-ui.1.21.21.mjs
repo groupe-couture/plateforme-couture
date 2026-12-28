@@ -1,3 +1,4 @@
+import {objectiveValues,deliveryFields,changedObjectives,monthsOfYear} from './optional-objectives.1.21.38.mjs';
 import {pairedRatios,ratioCoverageText} from './paired-ratios.mjs?v=1.21.14';
 import {beforeWeeklyReportingActivation} from './weekly-report-status.mjs?v=1.21.14';
 import {linkedSale,linkedVehicle} from './dossier.mjs?v=1.21.14';
@@ -16,7 +17,7 @@ const fmt=(v,u='')=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':n
 const dateLabel=d=>d?dateObj(d).toLocaleDateString('fr-CA',{day:'numeric',month:'short'}):'—';
 const tag=(s,cls='')=>`<span class="ls-badge ${cls}">${esc(s)}</span>`;
 const card=(label,value,sub='')=>`<div class="ls-stat"><span class="ls-stat-label">${esc(label)}</span><strong class="ls-stat-value">${value}</strong><span class="ls-stat-sub">${esc(sub)}</span></div>`;
-const fields=(list,values={},prefix='')=>list.map(([k,l,type])=>`<label>${esc(l)}<input name="${prefix+k}" type="number" ${type!=='money'?'min="0"':''} step="${['count','stock','unit'].includes(type)?'1':'0.01'}" value="${values[k]??''}" required></label>`).join('');
+const fields=(list,values={},prefix='',required=true)=>list.map(([k,l,type])=>`<label>${esc(l)}<input name="${prefix+k}" type="number" ${type!=='money'?'min="0"':''} step="${['count','stock','unit'].includes(type)?'1':'0.01'}" value="${values[k]??''}" ${required?'required':'' }></label>`).join('');
 export function createModules(ctx){
  let historyExpanded=true;
  let modeVO='list',kind='VN',salesView='board',reportKind='VN',mode='month',department='vente',weekKind='VN',selectedPeriod='',serviceView='telepresence',generalSource='telepresence',subs=[],connected='',loaded=false,pending=0,loadError=false,dirty=false,dialog=null,editingSale=null,salesObserver=null;
@@ -196,23 +197,69 @@ export function createModules(ctx){
   if(!ids.length)return '<div class="empty compact-empty">Aucune ventilation par aviseur saisie. Le directeur peut la compléter dans KPI → Service → Suivi hebdomadaire.</div>';
   return '<h2>Résultats par aviseur</h2><p class="ls-footnote">'+rows.filter(r=>r.advisors?.length).length+' rapport(s) ventilé(s) sur '+rows.length+' reçu(s). Les périodes sans ventilation restent non renseignées par aviseur.</p><div class="ls-table-wrap"><table class="ls-report"><thead><tr><th>Aviseur / indicateur</th>'+periods.map(p=>'<th>'+dateLabel(p.periodEnd)+'</th>').join('')+'<th>Mois</th></tr></thead><tbody>'+ids.map(id=>{const a=rows.flatMap(r=>r.advisors||[]).find(a=>a.id===id),list=rows.map(r=>r.advisors?.find(a=>a.id===id)).filter(Boolean);const data=periods.map(p=>rows.find(r=>r.periodEnd===p.periodEnd)?.advisors?.find(a=>a.id===id));const values=k=>[...data.map(a=>number(a?.[k])),sum(list.map(a=>number(a[k])))];return `<tr class="ls-report-section"><td colspan="${periods.length+2}">${esc(a.name)}</td></tr>`+[['revenue','Ventes MO','$'],['ros','Bons de réparation',''],['hours','Heures vendues','h']].map(([k,l,u])=>'<tr><td>'+l+'</td>'+values(k).map(v=>'<td>'+fmt(v,u)+'</td>').join('')+'</tr>').join('')+'<tr><td>Heures / bon</td>'+[...data.map(a=>a?.ros>0?a.hours/a.ros:null),sum(list.map(a=>a.ros))>0?sum(list.map(a=>a.hours))/sum(list.map(a=>a.ros)):null].map(v=>'<td>'+fmt(v,'h')+'</td>').join('')+'</tr>';}).join('')+'</tbody></table></div>';
  }
+ function annualObjectives(d,k,delivery=false){
+  if(!can(d)||C().profile?.dealershipId!=='montreal-mitsubishi')return;
+  const c=C(),year=getMonth().slice(0,4),months=monthsOfYear(year),defs=delivery?deliveryFields:PLAN_FIELDS[d],collection=delivery?'goals':'monthlyPlans';
+  const baseline=Object.fromEntries(months.map(month=>{
+   const id=delivery?month:planId(d,k,month),original=delivery?c.goals[month]:plans.find(p=>p.id===id)?.values;
+   return [month,Object.fromEntries(defs.map(([key])=>[key,original?.[key]??null]))];
+  }));
+  const dlg=getDialog();
+  dlg.innerHTML='<form id="annualGoalForm"><div class="dialog-top"><h2>Objectifs '+(delivery?'de livraison':names[d]+(d==='vente'?' · '+(k==='VN'?'Neuf':'Occasion'):'') )+' · '+year+'</h2><button type="button" id="closeAnnual">✕</button></div><p class="muted">Remplissez seulement les objectifs connus. 0 est une valeur; une case vide reste non renseignée. Les résultats réels et rapports hebdomadaires ne sont jamais modifiés.</p><div class="ls-table-wrap"><table><thead><tr><th>Mois</th>'+defs.map(([,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+months.map(month=>'<tr><th>'+esc(dateObj(month+'-01').toLocaleDateString('fr-CA',{month:'long'}))+'</th>'+defs.map(([key,label,type])=>'<td><input aria-label="'+esc(month+' · '+label)+'" name="'+month+'_'+key+'" type="number" '+(type==='money'?'':'min="0"')+' step="'+(['unit','count','stock'].includes(type)?'1':'0.01')+'" value="'+esc(baseline[month][key]??'')+'"></td>').join('')+'</tr>').join('')+'</tbody></table></div><p id="annualGoalStatus" role="status"></p><div class="dialog-actions"><button type="submit" class="primary">Enregistrer les objectifs '+year+'</button></div></form>';
+  dlg.showModal();
+  const form=$('#annualGoalForm'),close=$('#closeAnnual'),status=$('#annualGoalStatus'),button=form.querySelector('button[type=submit]');
+  close.onclick=()=>dlg.close();dlg.oncancel=e=>{if(button.disabled)e.preventDefault();};
+  form.onsubmit=async e=>{
+   e.preventDefault();button.disabled=true;close.disabled=true;status.textContent='Enregistrement…';
+   try{
+    if(!can(d)||C().user.uid!==c.user.uid||C().profile?.dealershipId!==c.profile.dealershipId)throw Error('Session modifiée. Rouvrez la saisie.');
+    const updates=months.map(month=>({month,values:objectiveValues(defs,key=>form.elements[month+'_'+key].value)})).filter(row=>changedObjectives(defs,baseline[row.month],row.values));
+    if(!updates.length){status.textContent='Aucune modification à enregistrer.';return;}
+    if(delivery&&updates.some(row=>Object.values(row.values).some(v=>v>10000)))throw Error('Les objectifs de livraison doivent être entre 0 et 10 000.');
+    for(const input of form.querySelectorAll('input'))input.disabled=true;
+    if(!c.demo){
+     await c.sdk.runTransaction(c.db,async tx=>{
+      for(const {month,values} of updates){
+       const ref=c.sdk.doc(c.db,collection,delivery?month:planId(d,k,month)),snap=await tx.get(ref),old=snap.data()||{};
+       if(changedObjectives(defs,baseline[month],delivery?old:(old.values||{})))throw Error('Un objectif a changé depuis l’ouverture. Fermez puis rechargez la saisie.');
+       const stamp={updatedBy:c.user.uid,updatedAt:new Date().toISOString()};
+       tx.set(ref,delivery?{...old,...values,...stamp}:{...old,department:d,kind:k,month,values:{...old.values,...values},...stamp});
+      }
+     });
+    }
+    for(const {month,values} of updates){
+     baseline[month]=values;
+     if(delivery)c.goals[month]={...c.goals[month],...values};
+     else{const id=planId(d,k,month);plans=plans.filter(p=>p.id!==id).concat({id,department:d,kind:k,month,values});}
+    }
+    if(c.demo){localSave();ctx.persistObjectives?.();}
+    ctx.objectivesChanged?.();
+    status.textContent=updates.length+' mois enregistré(s).';ctx.toast('Objectifs '+year+' enregistrés');
+   }catch(error){status.textContent='Enregistrement impossible. '+(error.message||'Réessayez.');}
+   finally{button.disabled=false;close.disabled=false;for(const input of form.querySelectorAll('input'))input.disabled=false;}
+  };
+ }
  function objectives(){
   const d=C().objectiveView;if(!can(d))return;
+  const montreal=C().profile?.dealershipId==='montreal-mitsubishi';
   // Keep the existing monthly forms, objectives and delivered-vehicle counters intact.
   ctx.renderLegacySettings();const legacyContent=document.createDocumentFragment();while($('#content').firstChild)legacyContent.append($('#content').firstChild);
   const k=d==='vente'?weekKind:'all',id=planId(d,k,getMonth()),existing=plans.find(p=>p.id===id),defaults=monthStats(d,k,getMonth()).target;
   const periods=periodsForMonth(getMonth()),completed=periods.filter(p=>p.periodEnd<=today());if(!periods.some(p=>p.periodEnd===selectedPeriod))selectedPeriod=(completed.at(-1)||periods[0])?.periodEnd;
   const period=periods.find(p=>p.periodEnd===selectedPeriod),old=reports.find(r=>r.id===reportId(d,k,period)),values=old?.values||{};
   const beforeActivation=beforeWeeklyReportingActivation(C().profile,period,old),isDue=!beforeActivation&&period.dueOn<=today(),future=period.periodEnd>today();
-  header('KPI · '+names[d]+(C().profile?.dealershipId==='montreal-mitsubishi'?'':' · Facultatif'),'Objectifs mensuels et saisie du vendredi',monthControls());
+  header('KPI · '+names[d]+(C().profile?.dealershipId==='montreal-mitsubishi'?'':' · Facultatif'),'Objectifs mensuels et saisie du vendredi',monthControls()+(montreal?' <button type="button" id="openAnnualGoals">Saisie annuelle '+getMonth().slice(0,4)+'</button>'+(getMonth().slice(0,4)!=='2027'?' <button type="button" id="select2027">Objectifs 2027</button>':'')+(d==='vente'?' <button type="button" id="openAnnualDelivery">Objectifs de livraison '+getMonth().slice(0,4)+'</button>':''):''));
+  if(montreal){$('#openAnnualGoals').onclick=()=>annualObjectives(d,k);if($('#openAnnualDelivery'))$('#openAnnualDelivery').onclick=()=>annualObjectives(d,k,true);if($('#select2027'))$('#select2027').onclick=()=>{dirty=false;ctx.setMonth('2027-01');ctx.render();};}
   let totals='';if(d==='vente'){const s=objectiveSummary(C().records,C().goals,getMonth());totals='<div class="ls-summary delivered-pairs">'+['VN','VO'].map(t=>card((t==='VN'?'Neufs':'Occasions')+' · livrés du mois',s.month[t]+' / '+fmt(C().goals[getMonth()]?.[t]),getMonth())+card((t==='VN'?'Neufs':'Occasions')+' · livrés AAD',s.ytd[t]+' / '+(s.missing[t]<s.elapsed?s.target[t]:'—'),objectiveCoverageLabel(s,t))).join('')+'</div>';}
   $('#content').innerHTML=(d==='vente'?'<p class="notice local-kpi-source">Livraisons enregistrées dans la plateforme uniquement, hors historique Téléprésence.'+(!C().demo?' L’historique Téléprésence, lorsqu’il est accessible, reste distinct des dossiers locaux et n’y est pas additionné.':'')+'</p>':'')+totals+(d==='vente'?`<div class="ls-row"><button id="weeklyVN" class="ls-btn ${k==='VN'?'primary':''}">Neuf</button><button id="weeklyVO" class="ls-btn ${k==='VO'?'primary':''}">Occasion</button></div>`:'')+
-   `<section class="ls-panel"><h2>Objectif mensuel${d==='vente'?' · ventes signées':''}</h2><form id="monthlyPlanForm"><div class="ls-fields">${fields(PLAN_FIELDS[d],existing?.values||defaults)}</div><div class="ls-form-actions"><span class="ls-secondary">${getMonth()} · ${d==='vente'?(k==='VN'?'Neuf':'Occasion'):names[d]}</span><button class="ls-btn primary">Enregistrer l’objectif</button></div><p id="planError" role="alert" class="error"></p></form></section>`+
+   `<section class="ls-panel"><h2>Objectif mensuel${d==='vente'?' · ventes signées':''}</h2><form id="monthlyPlanForm"><div class="ls-fields">${montreal?'<p class="muted">Chaque objectif peut être enregistré séparément. Laissez les autres champs vides.</p>':''}${fields(PLAN_FIELDS[d],existing?.values||defaults,'',!montreal)}</div><div class="ls-form-actions"><span class="ls-secondary">${getMonth()} · ${d==='vente'?(k==='VN'?'Neuf':'Occasion'):names[d]}</span><button class="ls-btn primary">Enregistrer l’objectif</button></div><p id="planError" role="alert" class="error"></p></form></section>`+
    `<section class="ls-panel"><div class="ls-row ls-between"><h2>Suivi hebdomadaire</h2>${tag(old?'Complété':beforeActivation?'Avant activation · sans obligation':isDue?'En retard':'À compléter vendredi',old||beforeActivation?'':'due')}</div><label>Période<select id="weeklyPeriod">${periods.map(p=>`<option value="${p.periodEnd}" ${p.periodEnd===selectedPeriod?'selected':''}>${dateLabel(p.periodStart)} → ${dateLabel(p.periodEnd)} · vendredi ${dateLabel(p.dueOn)} · ${reports.some(r=>r.id===reportId(d,k,p))?'Complété':beforeWeeklyReportingActivation(C().profile,p,false)?'Avant activation · sans obligation':p.dueOn<today()?'Manquant':p.periodEnd>today()?'À venir':'À compléter'}</option>`).join('')}</select></label><p class="ls-footnote">Les périodes sont coupées à la fin du mois. 0 = aucune activité; un champ vide n’est pas une donnée. ${future?'Cette période n’est pas encore terminée.':''}</p><form id="weeklyReportForm" novalidate><div class="ls-fields">${fields(DEPT_FIELDS[d],values)}</div>${d==='service'?'<label class="check"><input id="useAdvisors" type="checkbox"> Ventiler les ventes MO, bons et heures par aviseur</label><div id="advisorEntry"></div>':''}<p id="weeklyError" role="alert" class="error"></p><div id="weeklyCalculations" class="ls-split"></div><div class="ls-form-actions"><span class="ls-secondary">${old?'Dernière saisie : '+esc(old.updatedByName||'directeur')+' · '+esc(old.updatedAt?.slice(0,10)||''): beforeActivation?'Saisie facultative pour cette période antérieure à l’activation des rapports':'Saisie attendue chaque vendredi'}</span><button class="ls-btn primary" ${future?'disabled':''}>Enregistrer la période</button></div></form></section><details class="legacy-objectives"><summary>${d==='vente'?'Objectifs de livraison et saisie mensuelle antérieure':'Saisie mensuelle antérieure conservée'}</summary><div id="legacyObjectives"></div></details>`;
   $('#legacyObjectives').append(legacyContent);if(d==='vente'){for(const [button,t]of [['weeklyVN','VN'],['weeklyVO','VO']])$('#'+button).onclick=()=>{dirty=false;weekKind=t;objectives();};}
   if(!C().demo&&d!=='esthetique')mountHistory(d==='vente'?[k==='VN'?'vn':'vo']:[d==='piece'?'parts':d],{collapsible:d!=='piece',expanded:d==='vente'&&historyExpanded,remember:d==='vente'});
   $('#weeklyPeriod').onchange=e=>{dirty=false;selectedPeriod=e.target.value;objectives();};
-  const pf=$('#monthlyPlanForm');pf.oninput=()=>dirty=true;pf.onsubmit=async e=>{e.preventDefault();const b=pf.querySelector('button');b.disabled=true;try{const data={};for(const [key,,type]of PLAN_FIELDS[d]){const n=number(pf.elements[key].value);if(n===null||(type!=='money'&&n<0)||(['unit','count'].includes(type)&&!Number.isInteger(n)))throw Error('Complétez tous les objectifs avec des valeurs valides.');data[key]=n;}await put('monthlyPlans',id,{department:d,kind:k,month:getMonth(),values:data});dirty=false;ctx.toast('Objectif enregistré');ctx.render();}catch(err){$('#planError').textContent=err.message;}finally{b.disabled=false;}};
+  const pf=$('#monthlyPlanForm');pf.oninput=()=>dirty=true;pf.onsubmit=async e=>{e.preventDefault();const b=pf.querySelector('button');b.disabled=true;try{const data=objectiveValues(PLAN_FIELDS[d],key=>pf.elements[key].value);if(!montreal&&Object.values(data).some(v=>v===null))throw Error('Complétez tous les objectifs avec des valeurs valides.');
+   const month=getMonth();
+   await put('monthlyPlans',id,{department:d,kind:k,month,values:data});plans=plans.filter(p=>p.id!==id).concat({id,department:d,kind:k,month,values:data});dirty=false;ctx.objectivesChanged?.();ctx.toast('Objectif enregistré');ctx.render();}catch(err){$('#planError').textContent=err.message;}finally{b.disabled=false;}};
   if(d==='vente'&&sales.some(s=>s.type===k&&s.saleDate?.startsWith(getMonth()))&&(!old||salesReporting(sales,finances,reports,{type:k,month:getMonth()}).periods.find(p=>p.periodEnd===period.periodEnd)?.useDetailed)){
    const automatic=salesMetrics(sales,finances,{type:k,from:period.periodStart,to:period.periodEnd<today()?period.periodEnd:today()});
    const fAuto=$('#weeklyReportForm');

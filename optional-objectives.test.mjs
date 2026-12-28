@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {objectiveValues,deliveryFields,monthsOfYear,changedObjectives} from './optional-objectives.1.21.38.mjs';
+import {PLAN_FIELDS,summarizePlans} from './reporting.mjs';
+import {canEditObjectives} from './permissions.mjs';
+test('DG Montréal can enter all three KPI departments',()=>{const p={active:true,role:'dg',dealershipId:'montreal-mitsubishi'};for(const d of ['vente','service','piece'])assert.ok(canEditObjectives(p,d));assert.equal(canEditObjectives({...p,role:'employe'},'vente'),false);});
+test('one partial sales, service and parts goal, zero, negative profits',()=>{for(const d of ['vente','service','piece']){const fields=PLAN_FIELDS[d];const result=objectiveValues(fields,k=>k===fields[0][0]?'0':'');assert.equal(result[fields[0][0]],0);assert.equal(result[fields[1][0]],null);}assert.equal(objectiveValues(PLAN_FIELDS.vente,k=>k==='vehicleAverage'?'-20':'').vehicleAverage,-20);});
+test('reject invalid numbers, negative units and fractional volumes',()=>{for(const v of ['NaN','Infinity','-1','2.5'])assert.throws(()=>objectiveValues(deliveryFields,k=>k==='VN'?v:''));});
+test('12 distinct months, empty rows unchanged, zero and explicit clearing are meaningful',()=>{const months=monthsOfYear('2027');assert.equal(months.length,12);assert.equal(months[11],'2027-12');assert.equal(changedObjectives(deliveryFields,{}, {VN:null,VO:null}),false);assert.equal(changedObjectives(deliveryFields,{}, {VN:0,VO:null}),true);assert.equal(changedObjectives(deliveryFields,{VN:10}, {VN:null,VO:null}),true);});
+test('partial sales goals do not invent profits or volumes',()=>{const result=summarizePlans([{department:'vente',kind:'VN',values:{units:12,vehicleAverage:null,financeAverage:null}}],'vente','VN').values;assert.equal(result.units,12);assert.equal(result.vehicleProfit,null);assert.equal(result.financeProfit,null);});
