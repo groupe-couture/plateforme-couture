@@ -36,7 +36,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.36';
+const APP_VERSION='1.21.37';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
@@ -404,22 +404,22 @@ function renderTeam(){
      if(selectedDealership===DEALER){
        const resend=b.dataset.resend==='true';
        if(invitationFeedback.get(employee.id)?.status==='sending')return;
-       const generation=authGeneration;
-       if(!await confirmMontrealInvitation(employee,resend)||generation!==authGeneration)return;
+       const sessionAudit=accessAudit;
+       if(!await confirmMontrealInvitation(employee,resend)||sessionAudit!==accessAudit)return;
        const current=employees.find(row=>row.id===employee.id);
        if(!current||current.email!==employee.email||current.uid!==employee.uid||current.accessRole!==employee.accessRole){
         toast('Fiche modifiée. Vérifiez le destinataire avant de réessayer.');return;
        }
        reportInvitation(employee.id,'sending');
        const result=await inviteMontreal((...args)=>sdk.client.functions.invoke(...args),employee.id,resend);
-       if(generation===authGeneration)reportInvitation(employee.id,result);
+       if(sessionAudit===accessAudit)reportInvitation(employee.id,result);
        return;
      }
      const role=employee.accessRole||'employe';
      const result=await sdk.inviteEmployee({...employee,role});
      if(result?.invitationStatus!=='sent')throw Error('Envoi non confirmé par le serveur.');
      toast('Invitation envoyée à '+employee.email);refreshEmployeeAccessAudit(true);
-   }catch(error){fail(error);}
+   }catch(error){if(selectedDealership===DEALER)reportInvitation(employee.id,'uncertain');else fail(error);}
    finally{b.disabled=false;}
  });
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{editingEmployee=null;openTeam(b.dataset.user);});

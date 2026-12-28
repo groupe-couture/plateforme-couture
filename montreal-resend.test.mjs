@@ -38,3 +38,14 @@ test('UI preserves explicit refusals and unknown outcomes',async()=>{
  assert.match(invitationResult(status),/Aucun envoi/);
  assert.match(invitationResult(await inviteMontreal(async()=>{throw Error()},employeeId)),/non confirmé/);
 });
+
+import {readFileSync} from 'node:fs';
+test('production row handler confirms, sends and displays the result',async()=>{
+ const source=readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const start=source.indexOf("document.querySelectorAll('[data-employee-invite]')");
+ const end=source.indexOf("document.querySelectorAll('[data-user]')",start);
+ const button={dataset:{employeeInvite:employeeId,resend:'true'}}, events=[];
+ const params={document:{querySelectorAll:()=>[button]},employees:[{id:employeeId,email,department:'direction',uid}],validEmail:()=>true,canManageAccess:()=>true,profile:{},DEPARTMENTS:{direction:'Direction'},selectedDealership:'montreal-mitsubishi',DEALER:'montreal-mitsubishi',invitationFeedback:new Map(),accessAudit:{},confirmMontrealInvitation:async()=>true,reportInvitation:(_,s)=>events.push(s),inviteMontreal,sdk:{client:{functions:{invoke:async(_,opts)=>({data:{status:opts.body.kind==='resend'?'accepted':'failed'}})}}}};
+ Function(...Object.keys(params),source.slice(start,end))(...Object.values(params));
+ await button.onclick();assert.deepEqual(events,['sending','accepted']);assert.equal(button.disabled,false);
+});
