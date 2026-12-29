@@ -27,3 +27,7 @@ export function serviceMarginText(revenue,profit){
  const margin=serviceGrossMargin(revenue,profit);
  return margin===null?'':new Intl.NumberFormat('fr-CA',{maximumFractionDigits:2,minimumFractionDigits:2}).format(margin)+' %';
 }
+
+export function usesGrossMarginObjectives(dealershipId,department){
+ return dealershipId==='montreal-mitsubishi'&&['service','piece'].includes(department);
+}

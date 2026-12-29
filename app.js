@@ -21,7 +21,7 @@ import {createBilling} from './billing-ui.mjs?v=1.21.14';
 import {createDossierService} from './dossier.mjs?v=1.21.25';
 import {createOperations} from './operations-ui.mjs?v=1.21.14';
 import {saleErrors} from './reporting.mjs?v=1.21.14';
-import {createModules} from './modules-ui.1.21.21.mjs?v=1.21.40';
+import {createModules} from './modules-ui.1.21.21.mjs?v=1.21.41';
 import {stampPreparation,preparationDateErrors} from './preparation-history.mjs?v=1.21.14';
 import {ROLES,parseRoster,draftErrors,newId,validEmail,employeeDepartmentGroups} from './invitations.mjs?v=1.21.14';
 import {urgentDelivery,reminderDelivery,deliveryReady} from './delivery.mjs?v=1.21.16';
@@ -37,7 +37,7 @@ const $=s=>document.querySelector(s),demo=new URLSearchParams(location.search).g
 const selectedDealership=new URLSearchParams(location.search).get('concession')||'levis-subaru';
 const isOfficialLevisWorkspace=()=>selectedDealership==='levis-subaru'&&(location.pathname==='/levis-subaru/'||(location.pathname==='/plateforme-couture/'&&new URLSearchParams(location.search).get('concession')==='levis-subaru'));
 let accessReadinessOpen=false;
-const APP_VERSION='1.21.40';
+const APP_VERSION='1.21.41';
 // Local presentation restrictions never grant server permissions.
 const canViewSubcategory=(p,g,k)=>baseCanViewSubcategory(p,g,k)&&!(p?.dealershipId==='montreal-mitsubishi'&&g==='settings'&&k==='esthetique');
 const availableSubcategories=(p,g)=>baseAvailableSubcategories(p,g).filter(([k])=>canViewSubcategory(p,g,k));
