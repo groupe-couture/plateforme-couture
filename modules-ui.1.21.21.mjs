@@ -1,4 +1,4 @@
-import {objectiveValues,deliveryFields,changedObjectives,monthsOfYear} from './optional-objectives.1.21.38.mjs';
+import {objectiveValues,deliveryFields,changedObjectives,monthsOfYear,serviceObjectiveFields,serviceMarginText} from './optional-objectives.1.21.38.mjs?v=1.21.40';
 import {pairedRatios,ratioCoverageText} from './paired-ratios.mjs?v=1.21.14';
 import {beforeWeeklyReportingActivation} from './weekly-report-status.mjs?v=1.21.14';
 import {linkedSale,linkedVehicle} from './dossier.mjs?v=1.21.14';
@@ -199,15 +199,19 @@ export function createModules(ctx){
  }
  function annualObjectives(d,k,delivery=false){
   if(!can(d)||C().profile?.dealershipId!=='montreal-mitsubishi')return;
-  const c=C(),year=getMonth().slice(0,4),months=monthsOfYear(year),defs=delivery?deliveryFields:PLAN_FIELDS[d],collection=delivery?'goals':'monthlyPlans';
+  const c=C(),year=getMonth().slice(0,4),months=monthsOfYear(year),service=!delivery&&d==='service',defs=delivery?deliveryFields:service?serviceObjectiveFields:PLAN_FIELDS[d],collection=delivery?'goals':'monthlyPlans';
   const baseline=Object.fromEntries(months.map(month=>{
    const id=delivery?month:planId(d,k,month),original=delivery?c.goals[month]:plans.find(p=>p.id===id)?.values;
-   return [month,Object.fromEntries(defs.map(([key])=>[key,original?.[key]??null]))];
+   return [month,{...original,...Object.fromEntries(defs.map(([key])=>[key,original?.[key]??null]))}];
   }));
   const dlg=getDialog();
-  dlg.innerHTML='<form id="annualGoalForm"><div class="dialog-top"><h2>Objectifs '+(delivery?'de livraison':names[d]+(d==='vente'?' · '+(k==='VN'?'Neuf':'Occasion'):'') )+' · '+year+'</h2><button type="button" id="closeAnnual">✕</button></div><p class="muted">Remplissez seulement les objectifs connus. 0 est une valeur; une case vide reste non renseignée. Les résultats réels et rapports hebdomadaires ne sont jamais modifiés.</p><div class="ls-table-wrap"><table><thead><tr><th>Mois</th>'+defs.map(([,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+months.map(month=>'<tr><th>'+esc(dateObj(month+'-01').toLocaleDateString('fr-CA',{month:'long'}))+'</th>'+defs.map(([key,label,type])=>'<td><input aria-label="'+esc(month+' · '+label)+'" name="'+month+'_'+key+'" type="number" '+(type==='money'?'':'min="0"')+' step="'+(['unit','count','stock'].includes(type)?'1':'0.01')+'" value="'+esc(baseline[month][key]??'')+'"></td>').join('')+'</tr>').join('')+'</tbody></table></div><p id="annualGoalStatus" role="status"></p><div class="dialog-actions"><button type="submit" class="primary">Enregistrer les objectifs '+year+'</button></div></form>';
+  dlg.innerHTML='<form id="annualGoalForm"><div class="dialog-top"><h2>Objectifs '+(delivery?'de livraison':names[d]+(d==='vente'?' · '+(k==='VN'?'Neuf':'Occasion'):'') )+' · '+year+'</h2><button type="button" id="closeAnnual">✕</button></div><p class="muted">Remplissez seulement les objectifs connus. 0 est une valeur; une case vide reste non renseignée. Les résultats réels et rapports hebdomadaires ne sont jamais modifiés.'+(service?' Le pourcentage est calculé automatiquement (profit brut ÷ ventes).':'')+'</p><div class="ls-table-wrap"><table><thead><tr><th>Mois</th>'+defs.map(([,label])=>'<th>'+esc(label)+'</th>').join('')+(service?'<th>Pourcentage (%)</th>':'')+'</tr></thead><tbody>'+months.map(month=>'<tr><th>'+esc(dateObj(month+'-01').toLocaleDateString('fr-CA',{month:'long'}))+'</th>'+defs.map(([key,label,type])=>'<td><input aria-label="'+esc(month+' · '+label)+'" name="'+month+'_'+key+'" type="number" '+(type==='money'?'':'min="0"')+' step="'+(['unit','count','stock'].includes(type)?'1':'0.01')+'" value="'+esc(baseline[month][key]??'')+'"></td>').join('')+(service?'<td><input type="text" name="'+month+'_margin" aria-label="'+month+' · Pourcentage (%)" readonly value="'+esc(serviceMarginText(baseline[month].revenue,baseline[month].profit))+'"></td>':'')+'</tr>').join('')+'</tbody></table></div><p id="annualGoalStatus" role="status"></p><div class="dialog-actions"><button type="submit" class="primary">Enregistrer les objectifs '+year+'</button></div></form>';
   dlg.showModal();
   const form=$('#annualGoalForm'),close=$('#closeAnnual'),status=$('#annualGoalStatus'),button=form.querySelector('button[type=submit]');
+  if(service){
+   const updateMargins=()=>{for(const month of months)form.elements[month+'_margin'].value=serviceMarginText(form.elements[month+'_revenue'].value,form.elements[month+'_profit'].value);};
+   form.addEventListener('input',updateMargins);updateMargins();
+  }
   close.onclick=()=>dlg.close();dlg.oncancel=e=>{if(button.disabled)e.preventDefault();};
   form.onsubmit=async e=>{
    e.preventDefault();button.disabled=true;close.disabled=true;status.textContent='Enregistrement…';
@@ -228,9 +232,9 @@ export function createModules(ctx){
      });
     }
     for(const {month,values} of updates){
-     baseline[month]=values;
+     baseline[month]={...baseline[month],...values};
      if(delivery)c.goals[month]={...c.goals[month],...values};
-     else{const id=planId(d,k,month);plans=plans.filter(p=>p.id!==id).concat({id,department:d,kind:k,month,values});}
+     else{const id=planId(d,k,month),previous=plans.find(p=>p.id===id);plans=plans.filter(p=>p.id!==id).concat({...previous,id,department:d,kind:k,month,values:{...previous?.values,...baseline[month]}});}
     }
     if(c.demo){localSave();ctx.persistObjectives?.();}
     ctx.objectivesChanged?.();
@@ -241,7 +245,7 @@ export function createModules(ctx){
  }
  function objectives(){
   const d=C().objectiveView;if(!can(d))return;
-  const montreal=C().profile?.dealershipId==='montreal-mitsubishi';
+  const montreal=C().profile?.dealershipId==='montreal-mitsubishi',service=montreal&&d==='service',planFields=service?serviceObjectiveFields:PLAN_FIELDS[d];
   // Keep the existing monthly forms, objectives and delivered-vehicle counters intact.
   ctx.renderLegacySettings();const legacyContent=document.createDocumentFragment();while($('#content').firstChild)legacyContent.append($('#content').firstChild);
   const k=d==='vente'?weekKind:'all',id=planId(d,k,getMonth()),existing=plans.find(p=>p.id===id),defaults=monthStats(d,k,getMonth()).target;
@@ -253,14 +257,24 @@ export function createModules(ctx){
   if(montreal){$('#openAnnualGoals').onclick=()=>annualObjectives(d,k);if($('#openAnnualDelivery'))$('#openAnnualDelivery').onclick=()=>annualObjectives(d,k,true);if($('#select2027'))$('#select2027').onclick=()=>{dirty=false;ctx.setMonth('2027-01');ctx.render();};}
   let totals='';if(d==='vente'){const s=objectiveSummary(C().records,C().goals,getMonth());totals='<div class="ls-summary delivered-pairs">'+['VN','VO'].map(t=>card((t==='VN'?'Neufs':'Occasions')+' · livrés du mois',s.month[t]+' / '+fmt(C().goals[getMonth()]?.[t]),getMonth())+card((t==='VN'?'Neufs':'Occasions')+' · livrés AAD',s.ytd[t]+' / '+(s.missing[t]<s.elapsed?s.target[t]:'—'),objectiveCoverageLabel(s,t))).join('')+'</div>';}
   $('#content').innerHTML=(d==='vente'?'<p class="notice local-kpi-source">Livraisons enregistrées dans la plateforme uniquement, hors historique Téléprésence.'+(!C().demo?' L’historique Téléprésence, lorsqu’il est accessible, reste distinct des dossiers locaux et n’y est pas additionné.':'')+'</p>':'')+totals+(!montreal?categoryControls:'')+
-   `<section class="ls-panel"><h2>Objectif mensuel${d==='vente'?' · ventes signées':''}</h2><form id="monthlyPlanForm"><div class="ls-fields">${montreal?'<p class="muted">Chaque objectif peut être enregistré séparément. Laissez les autres champs vides.</p>':''}${fields(PLAN_FIELDS[d],existing?.values||defaults,'',!montreal)}</div><div class="ls-form-actions"><span class="ls-secondary">${getMonth()} · ${d==='vente'?(k==='VN'?'Neuf':'Occasion'):names[d]}</span><button class="ls-btn primary">Enregistrer l’objectif</button></div><p id="planError" role="alert" class="error"></p></form></section>`+
+   `<section class="ls-panel"><h2>Objectif mensuel${d==='vente'?' · ventes signées':''}</h2><form id="monthlyPlanForm"><div class="ls-fields">${montreal?'<p class="muted">Chaque objectif peut être enregistré séparément. Laissez les autres champs vides.</p>':''}${fields(planFields,existing?.values||defaults,'',!montreal)}${service?`<label>Pourcentage (%)<input name="margin" type="text" readonly value="${esc(serviceMarginText((existing?.values||defaults).revenue,(existing?.values||defaults).profit))}"></label>`:''}</div><div class="ls-form-actions"><span class="ls-secondary">${getMonth()} · ${d==='vente'?(k==='VN'?'Neuf':'Occasion'):names[d]}</span><button class="ls-btn primary">Enregistrer l’objectif</button></div><p id="planError" role="alert" class="error"></p></form></section>`+
    `<section class="ls-panel"><div class="ls-row ls-between"><h2>Suivi hebdomadaire</h2>${tag(old?'Complété':beforeActivation?'Avant activation · sans obligation':isDue?'En retard':'À compléter vendredi',old||beforeActivation?'':'due')}</div><label>Période<select id="weeklyPeriod">${periods.map(p=>`<option value="${p.periodEnd}" ${p.periodEnd===selectedPeriod?'selected':''}>${dateLabel(p.periodStart)} → ${dateLabel(p.periodEnd)} · vendredi ${dateLabel(p.dueOn)} · ${reports.some(r=>r.id===reportId(d,k,p))?'Complété':beforeWeeklyReportingActivation(C().profile,p,false)?'Avant activation · sans obligation':p.dueOn<today()?'Manquant':p.periodEnd>today()?'À venir':'À compléter'}</option>`).join('')}</select></label><p class="ls-footnote">Les périodes sont coupées à la fin du mois. 0 = aucune activité; un champ vide n’est pas une donnée. ${future?'Cette période n’est pas encore terminée.':''}</p><form id="weeklyReportForm" novalidate><div class="ls-fields">${fields(DEPT_FIELDS[d],values)}</div>${d==='service'?'<label class="check"><input id="useAdvisors" type="checkbox"> Ventiler les ventes MO, bons et heures par aviseur</label><div id="advisorEntry"></div>':''}<p id="weeklyError" role="alert" class="error"></p><div id="weeklyCalculations" class="ls-split"></div><div class="ls-form-actions"><span class="ls-secondary">${old?'Dernière saisie : '+esc(old.updatedByName||'directeur')+' · '+esc(old.updatedAt?.slice(0,10)||''): beforeActivation?'Saisie facultative pour cette période antérieure à l’activation des rapports':'Saisie attendue chaque vendredi'}</span><button class="ls-btn primary" ${future?'disabled':''}>Enregistrer la période</button></div></form></section><details class="legacy-objectives"><summary>${d==='vente'?'Objectifs de livraison et saisie mensuelle antérieure':'Saisie mensuelle antérieure conservée'}</summary><div id="legacyObjectives"></div></details>`;
   $('#legacyObjectives').append(legacyContent);if(d==='vente'){for(const [button,t]of [['weeklyVN','VN'],['weeklyVO','VO']])$('#'+button).onclick=()=>{dirty=false;weekKind=t;objectives();};}
   if(!C().demo&&d!=='esthetique')mountHistory(d==='vente'?[k==='VN'?'vn':'vo']:[d==='piece'?'parts':d],{collapsible:d!=='piece',expanded:d==='vente'&&historyExpanded,remember:d==='vente'});
   $('#weeklyPeriod').onchange=e=>{dirty=false;selectedPeriod=e.target.value;objectives();};
-  const pf=$('#monthlyPlanForm');pf.oninput=()=>dirty=true;pf.onsubmit=async e=>{e.preventDefault();const b=pf.querySelector('button');b.disabled=true;try{const data=objectiveValues(PLAN_FIELDS[d],key=>pf.elements[key].value);if(!montreal&&Object.values(data).some(v=>v===null))throw Error('Complétez tous les objectifs avec des valeurs valides.');
+  const pf=$('#monthlyPlanForm');pf.oninput=()=>{dirty=true;if(service)pf.elements.margin.value=serviceMarginText(pf.elements.revenue.value,pf.elements.profit.value);};pf.onsubmit=async e=>{e.preventDefault();const b=pf.querySelector('button');b.disabled=true;try{const data=objectiveValues(planFields,key=>pf.elements[key].value);if(!montreal&&Object.values(data).some(v=>v===null))throw Error('Complétez tous les objectifs avec des valeurs valides.');
    const month=getMonth();
-   await put('monthlyPlans',id,{department:d,kind:k,month,values:data});plans=plans.filter(p=>p.id!==id).concat({id,department:d,kind:k,month,values:data});dirty=false;ctx.objectivesChanged?.();ctx.toast('Objectif enregistré');ctx.render();}catch(err){$('#planError').textContent=err.message;}finally{b.disabled=false;}};
+   let saved={...existing?.values,...data};
+   if(service&&!C().demo){
+    const c=C(),ref=c.sdk.doc(c.db,'monthlyPlans',id);
+    await c.sdk.runTransaction(c.db,async tx=>{
+     const snap=await tx.get(ref),old=snap.data()||{};
+     if(changedObjectives(planFields,existing?.values||{},old.values||{}))throw Error('Un objectif a changé. Rechargez avant de modifier.');
+     saved={...old.values,...data};
+     tx.set(ref,{...old,department:d,kind:k,month,values:saved,updatedBy:c.user.uid,updatedAt:new Date().toISOString()});
+    });
+   }else await put('monthlyPlans',id,{department:d,kind:k,month,values:saved});
+   plans=plans.filter(p=>p.id!==id).concat({...existing,id,department:d,kind:k,month,values:saved});dirty=false;ctx.objectivesChanged?.();ctx.toast('Objectif enregistré');ctx.render();}catch(err){$('#planError').textContent=err.message;}finally{b.disabled=false;}};
   if(d==='vente'&&sales.some(s=>s.type===k&&s.saleDate?.startsWith(getMonth()))&&(!old||salesReporting(sales,finances,reports,{type:k,month:getMonth()}).periods.find(p=>p.periodEnd===period.periodEnd)?.useDetailed)){
    const automatic=salesMetrics(sales,finances,{type:k,from:period.periodStart,to:period.periodEnd<today()?period.periodEnd:today()});
    const fAuto=$('#weeklyReportForm');
